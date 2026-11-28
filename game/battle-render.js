@@ -137,17 +137,20 @@ function fighterStateNotes(f) {
   if (f.taiyiLayers !== undefined && Number(f.taiyiLayers) > 0) {
     notes.push(`太乙 ${f.taiyiLayers} 层`);
   }
-  if (f.taiyiJianqiBuff !== undefined && Number(f.taiyiJianqiBuff) > 0) {
-    notes.push(`太乙剑气（${f.taiyiJianqiBuff}层）`);
+  if (f.taiyiJianqiBuff) {
+    notes.push('太乙剑气');
   }
   if (f.taiyiEvaBuff) {
-    notes.push('遁影（+100%闪避）');
+    notes.push('太乙闪避（+100%）');
   }
   if (f.lingxuFirstDodge) {
-    notes.push('凌虚（必闪首次攻势）');
+    notes.push('凌虚（必闪首次攻击）');
   }
   if (f.fengxuLayers !== undefined && Number(f.fengxuLayers) > 0) {
     notes.push(`冯虚御风 ${f.fengxuLayers} 层`);
+  }
+  if (f.shanjunLayers !== undefined && Number(f.shanjunLayers) > 0) {
+    notes.push(`山君 ${f.shanjunLayers} 层`);
   }
   if (f.yuxuShield !== undefined && Number(f.yuxuShield) > 0) {
     notes.push(`先天罡气（护盾 ${fmtNum(Math.round(f.yuxuShield))}）`);

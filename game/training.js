@@ -71,7 +71,7 @@ function studyTick(dt) {
 function getSkillDifficultyMultiplier(skill) {
   const d = getSkillDifficulty(skill);
   const n = Math.max(1, skill.level || 1);
-  const value = d *  (d - 0.15) * (1 + n * 0.01 * d);
+  const value = d *  (d - 0.1) * (1 + n * 0.02 * d) * d;
   return Number.isFinite(value) && value > 0 ? value : 1;
 }
 const TRAINING_ACTIVITY = {
@@ -87,7 +87,7 @@ const TRAINING_ACTIVITY = {
 
 function getSkillExpNeed(level, skill) {
   const n = Math.max(1, Number(level) || 1);
-  const value = Math.pow(150 + n * 50 + 15 * n * (n-1), 1 + n / 250);
+  const value = Math.pow(150 + n * 50 + 20 * n * (n-1), 1 + n / 150);
   const base = Number.isFinite(value) ? value : Number.MAX_VALUE;
   if (base === Number.MAX_VALUE) return base;
   return base * getSkillDifficultyMultiplier(skill);

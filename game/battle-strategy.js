@@ -70,6 +70,7 @@ function getBattleSkillOptions() {
   if (player.skills.some(x => x.id === 'jiusi')) opts.push({ id: 'jiusi', name: '九思剑法' });
   if (player.skills.some(x => x.id === 'paodingDao')) opts.push({ id: 'paodingDao', name: '庖丁刀法' });
   if (player.skills.some(x => x.id === 'taiyi')) opts.push({ id: 'taiyi', name: '太乙伏魔剑' });
+  if (player.skills.some(x => x.id === 'shanjun')) opts.push({ id: 'shanjun', name: '山君啸月' });
   if (typeof hasJinzhenTechnique === 'function' && hasJinzhenTechnique()) {
     opts.push({ id: 'jinzhen', name: '金针渡穴' });
   }
@@ -85,6 +86,7 @@ function getBondBattleSkillOptions() {
   if ((Number(levels.jiusi) || 0) > 0) opts.push({ id: 'jiusi', name: '九思剑法' });
   if ((Number(levels.paodingDao) || 0) > 0) opts.push({ id: 'paodingDao', name: '庖丁刀法' });
   if ((Number(levels.taiyi) || 0) > 0) opts.push({ id: 'taiyi', name: '太乙伏魔剑' });
+  if ((Number(levels.shanjun) || 0) > 0) opts.push({ id: 'shanjun', name: '山君啸月' });
   return opts;
 }
 
@@ -131,6 +133,11 @@ function tryLowHpStrategy() {
   if (sid === 'taiyi' && getTaiyiLevel() > 0) {
     addLog('【战斗策略】自身气血过低，立刻施展太乙伏魔剑！', 'crit');
     doTaiyiAttack();
+    return true;
+  }
+  if (sid === 'shanjun' && typeof getShanjunLevel === 'function' && getShanjunLevel() > 0) {
+    addLog('【战斗策略】自身气血过低，立刻施展山君啸月！', 'crit');
+    doShanjunAttack();
     return true;
   }
   if (sid === 'jinzhen' && typeof hasJinzhenTechnique === 'function' && hasJinzhenTechnique()) {
@@ -184,6 +191,11 @@ function tryAllyLowHpStrategy() {
   if (sid === 'taiyi' && getTaiyiLevel() > 0) {
     addLog(`【战斗策略】同伴${targetAlly.name}气血过低，立刻施展太乙伏魔剑！`, 'crit');
     doTaiyiAttack();
+    return true;
+  }
+  if (sid === 'shanjun' && typeof getShanjunLevel === 'function' && getShanjunLevel() > 0) {
+    addLog(`【战斗策略】同伴${targetAlly.name}气血过低，立刻施展山君啸月！`, 'crit');
+    doShanjunAttack();
     return true;
   }
   return false;

@@ -92,11 +92,11 @@ function getHuomaiSpeedPerLayer(level = getHuomaiLevel(), medicine) {
 const YUXU_ID = 'yuxu';
 const YUXU_RATE_PER_LEVEL = 0.1;
 const YUXU_UNLOCKS = [
-  { level: 10,  desc: '进入战斗时获得【先天罡气】：生成相当于自身内力×1 的护盾，护盾存在期间减伤提高（内力 × 根骨 / 500）' },
-  { level: 30,  desc: '护盾存在期间每次受到完整攻击时，反弹敌方（自身内力×1 + 根骨×10）点固定伤害' },
-  { level: 50,  desc: '护盾存在期间每次受到完整攻击时，自身行动条 +30%' },
-  { level: 70,  desc: '【先天罡气】护盾上限提升至 内力 ×（1 + 玉虚功重数 / 100）' },
-  { level: 100, desc: '命中率 +100%，闪避率 +100%；获得【归真】：造成伤害 +50%，受到伤害 -30%，每秒恢复 2% 最大气血' }
+  { level: 10,  desc: '获得特质【先天罡气】（战斗开始时获得【内力】点护盾，身上存在护盾时获得相当于 内力 × 根骨 / 500 的伤害减免）' },
+  { level: 30,  desc: '先天罡气获得额外效果（身上存在护盾时，每次受到伤害会反震，反震伤害为（自身内力 / 5），此伤害会被敌人内力抵扣，但无视其他减伤）' },
+  { level: 50,  desc: '先天罡气获得额外效果（身上存在护盾时，每次受到伤害提升 30% 的行动条进度）' },
+  { level: 70,  desc: '先天罡气的护盾量提升【玉虚功】%，反震伤害提升【玉虚功重数 × 2】%' },
+  { level: 100, desc: '获得特质【归真】（造成伤害提升 30%，受到伤害 -20%，命中率提升 100%，闪避率提升 100%，每秒恢复 2% 的气血）' }
 ];
 
 function getYuxuSkill() {
@@ -129,9 +129,82 @@ function getYuxuShieldAmount(neiLi, level = getYuxuLevel()) {
   const mult = level >= 70 ? (1 + level / 100) : 1;
   return nl * mult;
 }
+function getYuxuRecoilAmount(neiLi, level = getYuxuLevel()) {
+  if (level < 30) return 0;
+  const nl = Math.max(0, Number(neiLi) || 0);
+  const mult = level >= 70 ? (1 + (level * 2) / 100) : 1;
+  return (nl / 5) * mult;
+}
+
+/* ================= 饮涧功 ================= */
+
+const YINJIAN_ID = 'yinjian';
+const YINJIAN_RATE_PER_LEVEL = 0.075;
+const YINJIAN_UNLOCKS = [
+  { level: 10, desc: '内力 +500，气血恢复 +150，根骨 +10' },
+  { level: 20, desc: '神宁气静 +15，命中率 +20%，闪避率 +20%' },
+  { level: 35, desc: '【山君】对【山君啸月】的伤害提升效果增至每层 7%，每层【山君】额外提供 5 点延绵不绝，一击制敌 +20' },
+  { level: 50, desc: '内力 +3000，体魄 +350，气血恢复 +350，根骨 +20，施展【山君啸月】时，恢复相当于【25% 造成伤害】的气血' }
+];
+
+function getYinjianSkill() {
+  return (player.skills || []).find(s => s && s.id === YINJIAN_ID) || null;
+}
+function getYinjianLevel() {
+  const s = getYinjianSkill();
+  return s ? Math.max(0, Number(s.level) || 0) : 0;
+}
+function getYinjianConBonus(level = getYinjianLevel()) {
+  if (level <= 0) return 0;
+  let bonus = level * 20 * getPerLayerMult(getMartialSkillById('yinjian'));
+  if (level >= 50) bonus += 350;
+  return bonus;
+}
+function getYinjianMianmianBonus(level = getYinjianLevel()) {
+  if (level <= 0) return 0;
+  return level * 1 * getPerLayerMult(getMartialSkillById('yinjian'));
+}
+function getYinjianYijiBonus(level = getYinjianLevel()) {
+  if (level <= 0) return 0;
+  let bonus = level * 0.5 * getPerLayerMult(getMartialSkillById('yinjian'));
+  if (level >= 35) bonus += 20;
+  return bonus;
+}
+function getYinjianNeiLiBonus(level = getYinjianLevel()) {
+  let bonus = 0;
+  if (level >= 10) bonus += 500;
+  if (level >= 50) bonus += 3000;
+  return bonus;
+}
+function getYinjianHpRegenBonus(level = getYinjianLevel()) {
+  let bonus = 0;
+  if (level >= 10) bonus += 150;
+  if (level >= 50) bonus += 350;
+  return bonus;
+}
+function getYinjianRootBonus(level = getYinjianLevel()) {
+  let bonus = 0;
+  if (level >= 10) bonus += 10;
+  if (level >= 50) bonus += 20;
+  return bonus;
+}
+function getYinjianShenningBonus(level = getYinjianLevel()) {
+  return level >= 20 ? 15 : 0;
+}
+function getYinjianAccuracyBonus(level = getYinjianLevel()) {
+  return level >= 20 ? 0.20 : 0;
+}
+function getYinjianEvasionBonus(level = getYinjianLevel()) {
+  return level >= 20 ? 0.20 : 0;
+}
+function getYinjianRatePerMin(level = getYinjianLevel()) {
+  if (level <= 0) return 0;
+  const mult = getPerLayerMult(getMartialSkillById('yinjian'));
+  return (level * YINJIAN_RATE_PER_LEVEL * mult) * getNeiLiSpeedMultiplier();
+}
 
 function getNeiLiRatePerMin() {
-  return getTanafaRatePerMin() + getHuomaiRatePerMin() + getYuxuRatePerMin();
+  return getTanafaRatePerMin() + getHuomaiRatePerMin() + getYuxuRatePerMin() + getYinjianRatePerMin();
 }
 function getNeiLiRatePerSec() { return getNeiLiRatePerMin() / 60; }
 
@@ -143,7 +216,7 @@ function getNeiLiBonus() {
   if (level >= 100) bonus += 500;
   return bonus * getPerLayerMult(getMartialSkillById('tanafa'));
 }
-function getTotalNeiLi() { return player.neiLi + getNeiLiBonus() + getJiusiNeiLiBonus(); }
+function getTotalNeiLi() { return player.neiLi + getNeiLiBonus() + getJiusiNeiLiBonus() + getYinjianNeiLiBonus(); }
 function getNeiLiDamageBonus() { return getTotalNeiLi() * 0.5; }
 function getNeiLiDR() { return getTotalNeiLi() * 0.5; }
 

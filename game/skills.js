@@ -89,8 +89,9 @@ function getWangbaRootBonus(level) {
 
 function getTotalRoot() {
   const farmerRoot = typeof getFarmerRootBonus === 'function' ? getFarmerRootBonus() : 0;
+  const yinjianRoot = typeof getYinjianRootBonus === 'function' ? getYinjianRootBonus() : 0;
   return player.root + getWangbaRootBonus(getWangbaLevel()) + getQiangshenRootBonus(getQiangshenLevel()) +
-    getFeishipoRootBonus() + getHuomaiRootBonus() + farmerRoot;
+    getFeishipoRootBonus() + getHuomaiRootBonus() + farmerRoot + yinjianRoot;
 }
 
 function getFistBonus() {
@@ -180,14 +181,13 @@ function calcSwordDamage(multiplier, effectMultiplier, enemy, opts) {
 
 /* ========== 太乙伏魔剑 ========== */
 const TAIYI_MAX_LAYERS = 9;
-const TAIYI_STACK_ACC = 0.05;
-const TAIYI_STACK_EVA = 0.05;
+const TAIYI_STACK_ACC = 0.10;
+const TAIYI_STACK_EVA = 0.10;
 const TAIYI_UNLOCKS = [
-  { level: 10,  desc: '一击制敌 +10，伤害倍率提升至 0.25 倍；每次使用若全部被闪避，获得一层【太乙】（上限 9 层），每层命中率 +5%、闪避率 +5%' },
-  { level: 25,  desc: '伤害倍率提升至 0.35 倍；每次使用太乙伏魔剑若有命中，消耗所有【太乙】层数并获得【太乙剑气】：下一次剑法命中额外造成消耗层数次 0.1 倍率剑法伤害' },
-  { level: 35,  desc: '一击制敌 +20，伤害倍率提升至 0.5 倍；每获得一层【太乙】时，额外获得【遁影】（下次受击闪避率 +100%，闪避或受到攻击后消失）' },
-  { level: 70,  desc: '伤害倍率提升至 0.7 倍；每次使用太乙伏魔剑无论是否命中皆会获得一层【太乙】' },
-  { level: 100, desc: '进入战斗即获得 9 层【太乙】与【遁影】，且【太乙剑气】造成的额外剑法伤害翻倍' }
+  { level: 10, desc: '伤害倍率提升至 0.25，一击制敌 +10，太乙伏魔剑的伤害额外提升【命中率/10】%' },
+  { level: 25, desc: '伤害倍率提升至 0.35，太乙伏魔剑全数命中的情况下，闪避率提升 100%，持续到敌人下次攻击结束' },
+  { level: 35, desc: '伤害倍率提升至 0.5，一击制敌 +20，太乙伏魔剑的叠加效率 ×3' },
+  { level: 70, desc: '伤害倍率提升至 0.7，【太乙】满九层以后施展太乙伏魔剑获得【太乙剑气】buff，每次造成剑法伤害额外附加【太乙伏魔剑重数/10】段（取整）【剑法+内力/20】点伤害' }
 ];
 
 function getTaiyiLevel() {
@@ -204,7 +204,7 @@ function getTaiyiStats(level = getTaiyiLevel()) {
 }
 function getTaiyiSwordBonus(level = getTaiyiLevel()) {
   if (level <= 0) return 0;
-  return level * 30 * getPerLayerMult(getMartialSkillById('taiyi'));
+  return level * 15 * getPerLayerMult(getMartialSkillById('taiyi'));
 }
 function getTaiyiAccuracyBonus(level = getTaiyiLevel()) {
   if (level <= 0) return 0;
@@ -221,6 +221,70 @@ function calcTaiyiDamage(multiplier, effectMultiplier, enemy) {
   const defMartial = getEnemyMaxMartial(enemy);
   const martialPart = (getTotalSword() - defMartial / 2) * 2.5;
   return (20 + getTotalCon() + martialPart) * multiplier * effectMultiplier * 2;
+}
+
+/* ========== 山君啸月 ========== */
+const SHANJUN_MAX_LAYERS = 9;
+const SHANJUN_UNLOCKS = [
+  { level: 10, desc: '伤害倍率提升至 0.65，一击制敌 +5，虚实莫测 +5，每场战斗首次使用本招式时一击制敌临时 +70（释放结束后消失）' },
+  { level: 20, desc: '伤害倍率提升至 0.85，闪避率 +20%，本招式触发一击制敌时必定命中' },
+  { level: 30, desc: '伤害倍率提升至 1.2，一击制敌 +20，身上存在至少一层【山君】时，触发闪避会给自己叠加一层【山君】，每次受到攻击最多触发一次该效果' },
+  { level: 50, desc: '伤害次数提升至 5，延绵不绝 +20，闪避率 +30%，每场战斗中第一次获得【山君】时获得的层数 ×3，【山君】满 9 层时额外提升 50 延绵不绝、50 虚实莫测、35% 闪避率' }
+];
+
+function getShanjunSkill() {
+  return (player.skills || []).find(s => s && s.id === 'shanjun') || null;
+}
+function getShanjunLevel() {
+  const s = getShanjunSkill();
+  return s ? Math.max(0, Number(s.level) || 0) : 0;
+}
+function getShanjunStats(level = getShanjunLevel()) {
+  let hits = 3;
+  let multiplier = 0.5;
+  if (level >= 10) multiplier = 0.65;
+  if (level >= 20) multiplier = 0.85;
+  if (level >= 30) multiplier = 1.2;
+  if (level >= 50) hits = 5;
+  return { hits, multiplier };
+}
+function getShanjunBladeBonus(level = getShanjunLevel()) {
+  if (level <= 0) return 0;
+  return level * 20 * getPerLayerMult(getMartialSkillById('shanjun'));
+}
+function getShanjunAccuracyBonus(level = getShanjunLevel()) {
+  if (level <= 0) return 0;
+  return level * 0.006 * getPerLayerMult(getMartialSkillById('shanjun'));
+}
+function getShanjunEvasionBonus(level = getShanjunLevel()) {
+  if (level <= 0) return 0;
+  let bonus = level * 0.006 * getPerLayerMult(getMartialSkillById('shanjun'));
+  if (level >= 20) bonus += 0.20;
+  if (level >= 50) bonus += 0.30;
+  return bonus;
+}
+function getShanjunYijiBonus(level = getShanjunLevel()) {
+  if (level <= 0) return 0;
+  let bonus = level * 0.5 * getPerLayerMult(getMartialSkillById('shanjun'));
+  if (level >= 10) bonus += 5;
+  if (level >= 30) bonus += 20;
+  return bonus;
+}
+function getShanjunXushiBonus(level = getShanjunLevel()) {
+  if (level <= 0) return 0;
+  let bonus = level * 0.5 * getPerLayerMult(getMartialSkillById('shanjun'));
+  if (level >= 10) bonus += 5;
+  return bonus;
+}
+function getShanjunMianmianBonus(level = getShanjunLevel()) {
+  return level >= 50 ? 20 : 0;
+}
+function calcShanjunDamage(multiplier, effectMultiplier, enemy, shanjunLayers = 0, yinjianLevel = 0) {
+  const defMartial = getEnemyMaxMartial(enemy);
+  const martialPart = (getTotalBlade() - defMartial / 2) * 2.5;
+  const perLayer = (Number(yinjianLevel) || 0) >= 35 ? 0.07 : 0.05;
+  const layerMult = 1 + Math.max(0, Math.min(SHANJUN_MAX_LAYERS, Number(shanjunLayers) || 0)) * perLayer;
+  return (20 + getTotalCon() + martialPart) * multiplier * effectMultiplier * 2 * layerMult;
 }
 
 /* ========== 庖丁刀法 ========== */
@@ -468,14 +532,16 @@ function getTotalCon() {
   const qsLevel = getQiangshenLevel();
   const wbLevel = getWangbaLevel();
   const yuxuCon = typeof getYuxuConBonus === 'function' ? getYuxuConBonus() : 0;
-  let base = player.constitution + getQiangshenConBonus(qsLevel) + getWangbaConBonus(wbLevel) + getFeishipoConBonus() + getPaodingDaoConBonus() + yuxuCon;
+  const yinjianCon = typeof getYinjianConBonus === 'function' ? getYinjianConBonus() : 0;
+  let base = player.constitution + getQiangshenConBonus(qsLevel) + getWangbaConBonus(wbLevel) + getFeishipoConBonus() + getPaodingDaoConBonus() + yuxuCon + yinjianCon;
   if (qsLevel >= 100) base = base * 1.2;
   return base;
 }
 
 function getHpRegen() {
   const level = getQiangshenLevel();
-  let regen = Number(player.bonusHpRegen) || 0;
+  const yinjianRegen = typeof getYinjianHpRegenBonus === 'function' ? getYinjianHpRegenBonus() : 0;
+  let regen = (Number(player.bonusHpRegen) || 0) + yinjianRegen;
   if (level >= 10) regen += 10;
   if (level >= 30) regen += 50;
   return regen;
@@ -518,10 +584,10 @@ const FENGXU_MAX_LAYERS = 7;
 const FENGXU_EVA_PER_LAYER = 0.10;
 const FENGXU_HP_REGEN_PCT = 0.01;
 const LINGXU_UNLOCKS = [
-  { level: 10,  desc: '行动速度 +0.3，闪避率 +10%，虚实莫测 +10；进入战斗获得【凌虚】，必定闪避敌方首次完整攻势' },
-  { level: 30,  desc: '行动速度 +1，闪避率 +30%，虚实莫测 +30' },
-  { level: 50,  desc: '获得【冯虚御风】：每次闪避完整攻势后叠加 1 层（上限 7 层），每层闪避率 +10%、每秒恢复 1% 最大气血' },
-  { level: 100, desc: '战斗开始即获得 3 层【冯虚御风】，且【凌虚】被破除后每 20 秒可重新凝结' }
+  { level: 10,  desc: '行动速度 +0.3，虚实莫测 +10，闪避率 +15%' },
+  { level: 30,  desc: '行动速度 +1，虚实莫测 +30，闪避率 +35%，闪避成功时给自己叠加一层【冯虚御风】，每层提升 10% 闪避率、1% 气血恢复（百分比最大气血恢复），上限七层' },
+  { level: 70,  desc: '获得特质【凌虚】，必定闪避敌人的第一次攻击（无视攻击段数）' },
+  { level: 100, desc: '【凌虚】被破除后每 10 秒可重新凝结' }
 ];
 
 function getLingxuSkill() {
@@ -545,8 +611,8 @@ function getLingxuAccuracyBonus(level = getLingxuLevel()) {
 function getLingxuEvasionBonus(level = getLingxuLevel()) {
   if (level <= 0) return 0;
   let bonus = level * 0.025 * getPerLayerMult(getMartialSkillById('lingxu'));
-  if (level >= 10) bonus += 0.1;
-  if (level >= 30) bonus += 0.3;
+  if (level >= 10) bonus += 0.15;
+  if (level >= 30) bonus += 0.35;
   return bonus;
 }
 function getLingxuXushiBonus(level = getLingxuLevel()) {
@@ -557,19 +623,74 @@ function getLingxuXushiBonus(level = getLingxuLevel()) {
   return bonus;
 }
 
+/* ========== 笑醉九溪 ========== */
+const XIAOZUI_UNLOCKS = [
+  { level: 10, desc: '行动速度 +0.25，延绵不绝 +10，虚实莫测 +10' },
+  { level: 25, desc: '行动速度 +0.75，一击制敌 +20，施展【山君啸月】时一击制敌临时 +20（释放结束后消失）' },
+  { level: 55, desc: '行动速度 +0.75，一击制敌 +10，虚实莫测 +10，闪避率 +55%，身上存在至少三层【山君】时，闪避攻击恢复 5% 气血' }
+];
+
+function getXiaozuiSkill() {
+  return (player.skills || []).find(s => s && s.id === 'xiaozui') || null;
+}
+function getXiaozuiLevel() {
+  const s = getXiaozuiSkill();
+  return s ? Math.max(0, Number(s.level) || 0) : 0;
+}
+function getXiaozuiSpeedBonus(level = getXiaozuiLevel()) {
+  if (level <= 0) return 0;
+  let bonus = level * 0.09 * getPerLayerMult(getMartialSkillById('xiaozui'));
+  if (level >= 10) bonus += 0.25;
+  if (level >= 25) bonus += 0.75;
+  if (level >= 55) bonus += 0.75;
+  return bonus;
+}
+function getXiaozuiAccuracyBonus(level = getXiaozuiLevel()) {
+  if (level <= 0) return 0;
+  return level * 0.02 * getPerLayerMult(getMartialSkillById('xiaozui'));
+}
+function getXiaozuiEvasionBonus(level = getXiaozuiLevel()) {
+  if (level <= 0) return 0;
+  let bonus = level * 0.02 * getPerLayerMult(getMartialSkillById('xiaozui'));
+  if (level >= 55) bonus += 0.55;
+  return bonus;
+}
+function getXiaozuiMianmianBonus(level = getXiaozuiLevel()) {
+  if (level <= 0) return 0;
+  let bonus = level * 0.5 * getPerLayerMult(getMartialSkillById('xiaozui'));
+  if (level >= 10) bonus += 10;
+  return bonus;
+}
+function getXiaozuiXushiBonus(level = getXiaozuiLevel()) {
+  if (level <= 0) return 0;
+  let bonus = level * 0.5 * getPerLayerMult(getMartialSkillById('xiaozui'));
+  if (level >= 10) bonus += 10;
+  if (level >= 55) bonus += 10;
+  return bonus;
+}
+function getXiaozuiYijiBonus(level = getXiaozuiLevel()) {
+  if (level <= 0) return 0;
+  let bonus = 0;
+  if (level >= 25) bonus += 20;
+  if (level >= 55) bonus += 10;
+  return bonus;
+}
+
 function getTotalSpeed() {
   const mult = getPerLayerMult(getMartialSkillById('qingyuan'));
-  return (Number(player.speed) || 0.15) + getQingyuanLevel() * 0.02 * mult + getQingyuanSpeedBonus() + getPaodingDaoSpeedBonus() + getLingxuSpeedBonus();
+  return (Number(player.speed) || 0.15) + getQingyuanLevel() * 0.02 * mult + getQingyuanSpeedBonus() + getPaodingDaoSpeedBonus() + getLingxuSpeedBonus() + getXiaozuiSpeedBonus();
 }
 
 function getAccuracyRate() {
   const yuxuLv = typeof getYuxuLevel === 'function' ? getYuxuLevel() : 0;
-  return 0.9 + getQingyuanLevel() * 0.0075 * getPerLayerMult(getMartialSkillById('qingyuan')) + getTaiyiAccuracyBonus() + getLingxuAccuracyBonus() + (yuxuLv >= 100 ? 1 : 0);
+  const yinjianAcc = typeof getYinjianAccuracyBonus === 'function' ? getYinjianAccuracyBonus() : 0;
+  return 0.9 + getQingyuanLevel() * 0.0075 * getPerLayerMult(getMartialSkillById('qingyuan')) + getTaiyiAccuracyBonus() + getLingxuAccuracyBonus() + getShanjunAccuracyBonus() + getXiaozuiAccuracyBonus() + yinjianAcc + (yuxuLv >= 100 ? 1 : 0);
 }
 
 function getEvasionRate() {
   const yuxuLv = typeof getYuxuLevel === 'function' ? getYuxuLevel() : 0;
-  let rate = 0.10 + getQingyuanLevel() * 0.01 * getPerLayerMult(getMartialSkillById('qingyuan')) + getLingxuEvasionBonus();
+  const yinjianEva = typeof getYinjianEvasionBonus === 'function' ? getYinjianEvasionBonus() : 0;
+  let rate = 0.10 + getQingyuanLevel() * 0.01 * getPerLayerMult(getMartialSkillById('qingyuan')) + getLingxuEvasionBonus() + getShanjunEvasionBonus() + getXiaozuiEvasionBonus() + yinjianEva;
   if (getQingyuanLevel() >= 25) rate += 0.1;
   if (yuxuLv >= 100) rate += 1;
   return Math.max(0, rate);
@@ -598,7 +719,8 @@ function rollDodge(accuracy, evasion) {
 
 function getMianmianPoints() {
   const yuxuMianmian = typeof getYuxuMianmianBonus === 'function' ? getYuxuMianmianBonus() : 0;
-  return Math.max(0, getTotalRoot() * 0.5 + getPaodingDaoMianmianBonus() + yuxuMianmian);
+  const yinjianMianmian = typeof getYinjianMianmianBonus === 'function' ? getYinjianMianmianBonus() : 0;
+  return Math.max(0, getTotalRoot() * 0.5 + getPaodingDaoMianmianBonus() + yuxuMianmian + getShanjunMianmianBonus() + getXiaozuiMianmianBonus() + yinjianMianmian);
 }
 
 function getEnemyMaxMartialAll(enemy) {
@@ -618,24 +740,39 @@ function getEnemySkillValue(kind, e) {
   const en = e || firstLivingEnemy();
   if (!en) return 0;
   if (kind === 'xushi') {
-    return en.xushiPoints != null ? Math.max(0, Number(en.xushiPoints) || 0) : Math.max(0, Number(en.comp) || 0) * 0.5;
+    let val = en.xushiPoints != null ? Math.max(0, Number(en.xushiPoints) || 0) : Math.max(0, Number(en.comp) || 0) * 0.5;
+    if ((Number(en.shanjunLevel) || 0) >= 50 && (Number(en.shanjunLayers) || 0) >= SHANJUN_MAX_LAYERS) val += 50;
+    return val;
   }
   if (kind === 'shenning') {
     return en.shenningPoints != null ? Math.max(0, Number(en.shenningPoints) || 0) : Math.max(0, Number(en.luck) || 0) * 0.5;
   }
   if (kind === 'yiji') {
-    return en.yijiPoints != null ? Math.max(0, Number(en.yijiPoints) || 0) : Math.max(0, getEnemyMaxMartialAll(en) / 10);
+    let val = en.yijiPoints != null ? Math.max(0, Number(en.yijiPoints) || 0) : Math.max(0, getEnemyMaxMartialAll(en) / 10);
+    if ((Number(en.shanjunLayers) || 0) >= SHANJUN_MAX_LAYERS) val += 70;
+    return val;
   }
   if (kind === 'xiejin') {
     return en.xiejinPoints != null ? Math.max(0, Number(en.xiejinPoints) || 0) : Math.max(0, (Number(en.neiLi) || 0) / 100);
   }
-  return en.mianmianPoints != null ? Math.max(0, Number(en.mianmianPoints) || 0) : Math.max(0, Number(en.root) || 0) * 0.5;
+  let mian = en.mianmianPoints != null ? Math.max(0, Number(en.mianmianPoints) || 0) : Math.max(0, Number(en.root) || 0) * 0.5;
+  if ((Number(en.yinjianLevel) || 0) >= 35) mian += (Number(en.shanjunLayers) || 0) * 5;
+  if ((Number(en.shanjunLevel) || 0) >= 50 && (Number(en.shanjunLayers) || 0) >= SHANJUN_MAX_LAYERS) mian += 50;
+  return mian;
 }
 
-function getMianmianRate(enemyValue = 0) {
-  let rate = Math.max(0, getMianmianPoints() - (Number(enemyValue) || 0) / 2) * 0.01;
+function getMianmianOverflow(enemyValue = 0, myPoints = getMianmianPoints()) {
+  return Math.max(0, (Number(myPoints) || 0) - (Number(enemyValue) || 0) / 2);
+}
+
+function getMianmianRate(enemyValue = 0, myPoints = getMianmianPoints()) {
+  let rate = getMianmianOverflow(enemyValue, myPoints) * 0.01;
   if (getQingyuanLevel() >= 10) rate += 0.05;
   return Math.max(0, rate);
+}
+
+function getMianmianDamageScale(enemyValue = 0, myPoints = getMianmianPoints()) {
+  return (25 + getMianmianOverflow(enemyValue, myPoints) / 4) / 100;
 }
 
 function rollMianmianCount(rate) {
@@ -649,21 +786,29 @@ function rollMianmianCount(rate) {
 }
 
 function getXushiPoints() {
-  return Math.max(0, getTotalComp() * 0.5 + getFeishipoXushiBonus() + getPaodingDaoXushiBonus() + getLingxuXushiBonus());
+  return Math.max(0, getTotalComp() * 0.5 + getFeishipoXushiBonus() + getPaodingDaoXushiBonus() + getLingxuXushiBonus() + getShanjunXushiBonus() + getXiaozuiXushiBonus());
 }
 function getXushiRate(enemyValue = 0) {
   return Math.max(0, getXushiPoints() - (Number(enemyValue) || 0) / 2) * 0.01;
 }
 
 function getShenningPoints() {
-  return Math.max(0, getTotalLuck() * 0.5 + getJiusiShenningBonus());
+  const yinjianShenning = typeof getYinjianShenningBonus === 'function' ? getYinjianShenningBonus() : 0;
+  return Math.max(0, getTotalLuck() * 0.5 + getJiusiShenningBonus() + yinjianShenning);
 }
-function getShenningRate(enemyValue = 0) {
-  return Math.max(0, getShenningPoints() - (Number(enemyValue) || 0) / 2) * 0.01;
+function getShenningOverflow(enemyValue = 0, myPoints = getShenningPoints()) {
+  return Math.max(0, (Number(myPoints) || 0) - (Number(enemyValue) || 0) / 2);
+}
+function getShenningRate(enemyValue = 0, myPoints = getShenningPoints()) {
+  return getShenningOverflow(enemyValue, myPoints) * 0.01;
+}
+function getShenningEvaBonus(enemyValue = 0, myPoints = getShenningPoints()) {
+  return (30 + getShenningOverflow(enemyValue, myPoints) / 2) / 100;
 }
 
 function getYijiPoints() {
-  return Math.max(0, getPlayerMartialMax() / 10 + getTaiyiYijiBonus());
+  const yinjianYiji = typeof getYinjianYijiBonus === 'function' ? getYinjianYijiBonus() : 0;
+  return Math.max(0, getPlayerMartialMax() / 10 + getTaiyiYijiBonus() + getShanjunYijiBonus() + getXiaozuiYijiBonus() + yinjianYiji);
 }
 function getYijiRate(enemyValue = 0) {
   return Math.max(0, getYijiPoints() - (Number(enemyValue) || 0) / 2) * 0.01;

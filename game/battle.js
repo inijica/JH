@@ -144,6 +144,9 @@ function buildPlayerFighter() {
   const taiyiLv = typeof getTaiyiLevel === 'function' ? getTaiyiLevel() : 0;
   const lingxuLv = typeof getLingxuLevel === 'function' ? getLingxuLevel() : 0;
   const yuxuLv = typeof getYuxuLevel === 'function' ? getYuxuLevel() : 0;
+  const shanjunLv = typeof getShanjunLevel === 'function' ? getShanjunLevel() : 0;
+  const xiaozuiLv = typeof getXiaozuiLevel === 'function' ? getXiaozuiLevel() : 0;
+  const yinjianLv = typeof getYinjianLevel === 'function' ? getYinjianLevel() : 0;
   const totalNei = getTotalNeiLi();
   const yuxuShieldAmt = typeof getYuxuShieldAmount === 'function' ? getYuxuShieldAmount(totalNei, yuxuLv) : 0;
   const f = {
@@ -178,18 +181,24 @@ function buildPlayerFighter() {
     siTuiLayers: 0,
     yourenLayers: 0,
     taiyiLevel: taiyiLv,
-    taiyiLayers: taiyiLv >= 100 ? TAIYI_MAX_LAYERS : 0,
-    taiyiEvaBuff: taiyiLv >= 100,
-    taiyiJianqiBuff: 0,
+    taiyiLayers: 0,
+    taiyiEvaBuff: false,
+    taiyiJianqiBuff: false,
     lingxuLevel: lingxuLv,
-    lingxuFirstDodge: lingxuLv >= 10,
+    lingxuFirstDodge: lingxuLv >= 70,
     lingxuRegenNextAt: 0,
-    fengxuLayers: lingxuLv >= 100 ? 3 : 0,
+    fengxuLayers: 0,
+    shanjunLevel: shanjunLv,
+    shanjunLayers: 0,
+    shanjunFirstCastUsed: false,
+    shanjunFirstGainUsed: false,
+    xiaozuiLevel: xiaozuiLv,
+    yinjianLevel: yinjianLv,
     yuxuLevel: yuxuLv,
     yuxuShield: yuxuShieldAmt,
     yuxuMaxShield: yuxuShieldAmt,
-    damageDealtMult: yuxuLv >= 100 ? 1.5 : 1,
-    damageTakenMult: yuxuLv >= 100 ? 0.7 : 1
+    damageDealtMult: yuxuLv >= 100 ? 1.3 : 1,
+    damageTakenMult: yuxuLv >= 100 ? 0.8 : 1
   };
   if (huoLv >= 5) {
     f.huomaiLayers = 1;
@@ -219,6 +228,14 @@ function buildBondCompanionFighter() {
   const con = getBondCon() * boost;
   const maxHp = Math.round(80 + con * 20);
   const extraStats = getBondExtraMartialStats();
+  const taiyiLv = Number(b.levels.taiyi) || 0;
+  const lingxuLv = Number(b.levels.lingxu) || 0;
+  const yuxuLv = Number(b.levels.yuxu) || 0;
+  const shanjunLv = Number(b.levels.shanjun) || 0;
+  const xiaozuiLv = Number(b.levels.xiaozui) || 0;
+  const yinjianLv = Number(b.levels.yinjian) || 0;
+  const bondNeiLi = getBondNeiLi() * boost;
+  const yuxuShieldAmt = typeof getYuxuShieldAmount === 'function' ? getYuxuShieldAmount(bondNeiLi, yuxuLv) : 0;
   return {
     uid: 'ally-bond-xiaPuying',
     id: BOND_SPAR_ID,
@@ -227,9 +244,10 @@ function buildBondCompanionFighter() {
     side: 'ally',
     hp: maxHp,
     maxHp,
+    hpRegen: (Number(extraStats.hpRegen) || 0),
     speed: getBondSpeed() * boost,
     con,
-    neiLi: getBondNeiLi() * boost,
+    neiLi: bondNeiLi,
     fist: (BOND_CHAR.fist + extraStats.fist) * boost,
     blade: (BOND_CHAR.blade + extraStats.blade) * boost,
     sword: (BOND_CHAR.sword + extraStats.sword) * boost,
@@ -241,6 +259,11 @@ function buildBondCompanionFighter() {
     root: getBondRoot() * boost,
     comp: getBondComp() * boost,
     luck: getBondLuck() * boost,
+    yijiPoints: (Number(extraStats.yijiPoints) || 0),
+    xushiPoints: (Number(extraStats.xushiPoints) || 0),
+    mianmianPoints: (Number(extraStats.mianmianPoints) || 0),
+    shenningPoints: (Number(extraStats.shenningPoints) || 0),
+    xiejinPoints: (Number(extraStats.xiejinPoints) || 0),
     medicine: 0,
     poison: 0,
     attack: { name: '飞石破', multiplier: fei.multiplier, hits: fei.hits, stat: 'hidden' },
@@ -248,6 +271,25 @@ function buildBondCompanionFighter() {
     memory: {},
     confused: false,
     qingyuanTrait: qy >= 100,
+    taiyiLevel: taiyiLv,
+    taiyiLayers: 0,
+    taiyiEvaBuff: false,
+    taiyiJianqiBuff: false,
+    lingxuLevel: lingxuLv,
+    lingxuFirstDodge: lingxuLv >= 70,
+    lingxuRegenNextAt: 0,
+    fengxuLayers: 0,
+    shanjunLevel: shanjunLv,
+    shanjunLayers: 0,
+    shanjunFirstCastUsed: false,
+    shanjunFirstGainUsed: false,
+    xiaozuiLevel: xiaozuiLv,
+    yinjianLevel: yinjianLv,
+    yuxuLevel: yuxuLv,
+    yuxuShield: yuxuShieldAmt,
+    yuxuMaxShield: yuxuShieldAmt,
+    damageDealtMult: yuxuLv >= 100 ? 1.3 : 1,
+    damageTakenMult: yuxuLv >= 100 ? 0.8 : 1,
     targetWeight: 1,
     bar: 0
   };
@@ -362,15 +404,67 @@ function fighterAccuracy(f) {
   return Math.max(0, base + taiyiAcc);
 }
 
-/* 有效闪避：含【思退】、【太乙】、【遁影】、【冯虚御风】 */
+/* 有效闪避：含【思退】、【太乙】、【遁影】、【冯虚御风】、【山君】50重满层 */
 function fighterEvasion(f) {
   if (!f) return 0;
   const base = f.isPlayer ? (getEvasionRate() + (Number(f.bondEvasionBonus) || 0)) : (Number(f.evasion) || 0);
   const situi = (Number(f.siTuiLayers) || 0) * JIUSI_SITUI_EVA;
-  const taiyiEva = (Number(f.taiyiLayers) || 0) * (typeof TAIYI_STACK_EVA === 'number' ? TAIYI_STACK_EVA : 0.05);
+  const taiyiEva = (Number(f.taiyiLayers) || 0) * (typeof TAIYI_STACK_EVA === 'number' ? TAIYI_STACK_EVA : 0.10);
   const dunying = f.taiyiEvaBuff ? 1 : 0;
   const fengxu = (Number(f.fengxuLayers) || 0) * (typeof FENGXU_EVA_PER_LAYER === 'number' ? FENGXU_EVA_PER_LAYER : 0.10);
-  return Math.max(0, base + situi + taiyiEva + dunying + fengxu);
+  const shanjunFull = ((Number(f.shanjunLevel) || 0) >= 50 && (Number(f.shanjunLayers) || 0) >= SHANJUN_MAX_LAYERS) ? 0.35 : 0;
+  return Math.max(0, base + situi + taiyiEva + dunying + fengxu + shanjunFull);
+}
+
+function fighterXushiPoints(f) {
+  if (!f) return 0;
+  if (!f.isPlayer) return getEnemySkillValue('xushi', f);
+  let pts = getXushiPoints();
+  if ((Number(f.shanjunLevel) || 0) >= 50 && (Number(f.shanjunLayers) || 0) >= SHANJUN_MAX_LAYERS) pts += 50;
+  return Math.max(0, pts);
+}
+
+function fighterMianmianPoints(f) {
+  if (!f) return 0;
+  if (!f.isPlayer) return getEnemySkillValue('mianmian', f);
+  let pts = getMianmianPoints();
+  const sj = Number(f.shanjunLayers) || 0;
+  if ((Number(f.yinjianLevel) || 0) >= 35) pts += sj * 5;
+  if ((Number(f.shanjunLevel) || 0) >= 50 && sj >= SHANJUN_MAX_LAYERS) pts += 50;
+  return Math.max(0, pts);
+}
+
+function fighterShenningPoints(f) {
+  if (!f) return 0;
+  return f.isPlayer ? getShenningPoints() : getEnemySkillValue('shenning', f);
+}
+
+function fighterYijiPoints(f, opts) {
+  if (!f) return 0;
+  let pts = f.isPlayer ? getYijiPoints() : getEnemySkillValue('yiji', f);
+  if (f.isPlayer && (Number(f.shanjunLayers) || 0) >= SHANJUN_MAX_LAYERS) pts += 70;
+  if (opts && opts.isShanjun) {
+    if ((Number(f.shanjunLevel) || 0) >= 10 && !f.shanjunFirstCastUsed) pts += 70;
+    if ((Number(f.xiaozuiLevel) || 0) >= 25) pts += 20;
+  }
+  return Math.max(0, pts);
+}
+
+function grantShanjunStack(f, baseAmount = 1) {
+  if (!f || f.hp <= 0) return 0;
+  const prev = Math.min(SHANJUN_MAX_LAYERS, Math.max(0, Number(f.shanjunLayers) || 0));
+  if (prev >= SHANJUN_MAX_LAYERS) return 0;
+  let add = Math.max(1, Math.floor(Number(baseAmount) || 1));
+  if (!f.shanjunFirstGainUsed) {
+    f.shanjunFirstGainUsed = true;
+    if ((Number(f.shanjunLevel) || 0) >= 50) add *= 3;
+  }
+  const next = Math.min(SHANJUN_MAX_LAYERS, prev + add);
+  f.shanjunLayers = next;
+  if (next > prev) {
+    addLog(`【山君】${f.isPlayer ? '你' : f.name}刀意升腾，【山君】叠至 ${next} 层！`, f.side === 'ally' ? 'win' : '');
+  }
+  return next - prev;
 }
 
 function fighterAttackValue(f, stat) {
@@ -414,10 +508,10 @@ function fighterDR(f) {
 }
 
 /* 一次完整攻击的一击制敌 / 卸劲归元判定（不按段数拆算） */
-function resolveAttackYiji(attacker, defender) {
+function resolveAttackYiji(attacker, defender, opts) {
   if (!attacker || !defender) return { triggered: false, mult: 1 };
-  const atkPts = attacker.isPlayer ? getYijiPoints() : getEnemySkillValue('yiji', attacker);
-  const defPts = defender.isPlayer ? getYijiPoints() : getEnemySkillValue('yiji', defender);
+  const atkPts = fighterYijiPoints(attacker, opts);
+  const defPts = fighterYijiPoints(defender);
   const rate = Math.min(1, Math.max(0, atkPts - defPts / 2) * 0.01);
   if (rate <= 0 || Math.random() >= rate) return { triggered: false, mult: 1 };
   let mult = getYijiBonusMult(atkPts);
@@ -439,37 +533,53 @@ function resolveAttackXiejin(defender, attacker) {
   return { triggered: reduce > 0, reduce };
 }
 
-/* 一次完整攻击结算后的防御端反应：遁影消耗、冯虚御风叠层、先天罡气反震与加条 */
+function handleDefenderDodgeSkills(defender) {
+  if (!defender || defender.hp <= 0) return;
+  if ((Number(defender.shanjunLevel) || 0) >= 30 && (Number(defender.shanjunLayers) || 0) >= 1) {
+    grantShanjunStack(defender, 1);
+  }
+  if ((Number(defender.xiaozuiLevel) || 0) >= 55 && (Number(defender.shanjunLayers) || 0) >= 3 && defender.hp < defender.maxHp) {
+    const beforeHp = defender.hp;
+    defender.hp = Math.min(defender.maxHp, defender.hp + defender.maxHp * 0.05);
+    const healed = Math.round((defender.hp - beforeHp) * 10) / 10;
+    if (healed > 0) {
+      addLog(`【笑醉九溪】${defender.isPlayer ? '你' : defender.name}身姿轻晃卸开来势，恢复 ${fmtNum(healed)} 点气血！`, defender.side === 'ally' ? 'win' : '');
+    }
+  }
+}
+
+/* 一次完整攻击结算后的防御端反应：太乙+100%闪避到期、冯虚御风叠层、山君/笑醉闪避触发、先天罡气反震与加条 */
 function applyCompleteAttackDefenseReactions({ attacker, defender, defenderHadEvaBuff, defenderHadYuxuShield, hitSegments, missSegments }) {
   if (!defender) return;
   if (defenderHadEvaBuff && defender.taiyiEvaBuff) {
     defender.taiyiEvaBuff = false;
   }
-  if (missSegments > 0 && (Number(defender.lingxuLevel) || 0) >= 50 && defender.hp > 0) {
+  if (missSegments > 0 && (Number(defender.lingxuLevel) || 0) >= 30 && defender.hp > 0) {
     const prevFx = Number(defender.fengxuLayers) || 0;
     if (prevFx < FENGXU_MAX_LAYERS) {
       defender.fengxuLayers = prevFx + 1;
       addLog(`【冯虚御风】${defender.isPlayer ? '你' : defender.name}身姿轻盈，【冯虚御风】叠至 ${defender.fengxuLayers} 层！`, 'win');
     }
   }
+  if (missSegments > 0 && defender.hp > 0) {
+    handleDefenderDodgeSkills(defender);
+  }
   if (hitSegments > 0 && defenderHadYuxuShield && defender.hp > 0) {
     const yuxuLv = Number(defender.yuxuLevel) || 0;
     if (yuxuLv >= 30 && attacker && attacker.hp > 0 && !battle.over) {
-      const recoilRaw = Math.max(0, Math.round((fighterNeiLi(defender) * 1 + (Number(defender.root) || 0) * 10) * 10) / 10);
-      if (recoilRaw > 0) {
-        const attackerSide = attacker.side === 'ally' ? battle.allies : battle.enemies;
-        const rRes = dealSegmentDamage(attackerSide, attacker, recoilRaw);
-        const targetLabel = attacker.isPlayer ? '你' : attacker.name;
-        const defLabel = defender.isPlayer ? '你' : defender.name;
-        const rNotes = [];
-        if (rRes.absorbed > 0) rNotes.push(`浩然气化去 ${fmtNum(rRes.absorbed)} 点`);
-        if (rRes.yuxuAbsorbed > 0) rNotes.push(`先天罡气抵消 ${fmtNum(rRes.yuxuAbsorbed)} 点`);
-        addLog(`【先天罡气·反震】${defLabel}护盾震荡，反弹${targetLabel} ${fmtNum(Math.round(rRes.applied * 10) / 10)} 点固定伤害${rNotes.length ? `（${rNotes.join('，')}）` : ''}`, 'crit');
-        shakeCard(attacker);
-        if (attacker.hp <= 0) {
-          attacker.hp = 0;
-          addLog(`${targetLabel} 倒下了！`, 'dmg');
-        }
+      const rawRecoil = typeof getYuxuRecoilAmount === 'function'
+        ? getYuxuRecoilAmount(fighterNeiLi(defender), yuxuLv)
+        : ((fighterNeiLi(defender) / 5) * (yuxuLv >= 70 ? (1 + (yuxuLv * 2) / 100) : 1));
+      const enemyNeiDR = fighterNeiLi(attacker) * 0.5;
+      const recoilDmg = Math.max(0, Math.round((rawRecoil - enemyNeiDR) * 10) / 10);
+      attacker.hp = Math.max(0, attacker.hp - recoilDmg);
+      const targetLabel = attacker.isPlayer ? '你' : attacker.name;
+      const defLabel = defender.isPlayer ? '你' : defender.name;
+      addLog(`【先天罡气·反震】${defLabel}护盾震荡，反震${targetLabel} ${fmtNum(recoilDmg)} 点伤害${enemyNeiDR > 0 ? `（敌方内力抵扣 ${fmtNum(Math.round(enemyNeiDR * 10) / 10)} 点，无视其他减伤）` : ''}`, 'crit');
+      shakeCard(attacker);
+      if (attacker.hp <= 0) {
+        attacker.hp = 0;
+        addLog(`${targetLabel} 倒下了！`, 'dmg');
       }
     }
     if (yuxuLv >= 50 && defender.hp > 0 && !battle.over) {
@@ -479,23 +589,24 @@ function applyCompleteAttackDefenseReactions({ attacker, defender, defenderHadEv
   }
 }
 
-/* 消耗【凌虚】必闪敌方首次完整攻势（每场首次或100重刷新后触发一次） */
+/* 消耗【凌虚】必定闪避敌人的第一次攻击（无视攻击段数） */
 function consumeLingxuFirstDodge(target, attacker, hitsCount) {
   if (!target || !target.lingxuFirstDodge) return false;
   target.lingxuFirstDodge = false;
   if ((Number(target.lingxuLevel) || 0) >= 100) {
-    const now = typeof getGameClockMs === 'function' ? getGameClockMs() : Date.now();
-    target.lingxuRegenNextAt = now + 20000;
+    target.lingxuRegenNextAt = (typeof getGameClockMs === 'function' ? getGameClockMs() : Date.now()) + 10000;
   }
+  if (target.taiyiEvaBuff) target.taiyiEvaBuff = false;
   const who = target.isPlayer ? '你' : target.name;
   addLog(`【凌虚】${who}身形宛若乘虚御风，将${attacker.isPlayer ? '你' : attacker.name}的攻势尽数避开！`, 'win');
-  if ((Number(target.lingxuLevel) || 0) >= 50 && target.hp > 0) {
+  if ((Number(target.lingxuLevel) || 0) >= 30 && target.hp > 0) {
     const prevFx = Number(target.fengxuLayers) || 0;
     if (prevFx < FENGXU_MAX_LAYERS) {
       target.fengxuLayers = prevFx + 1;
       addLog(`【冯虚御风】${who}【冯虚御风】叠至 ${target.fengxuLayers} 层！`, 'win');
     }
   }
+  handleDefenderDodgeSkills(target);
   if (target.isPlayer && (hitsCount || 1) > 0) {
     tryPlayerJiusiCounter(attacker, target, Math.max(1, Number(hitsCount) || 1));
   }
@@ -507,8 +618,8 @@ function resolveAllyDodge(attacker, target) {
   const baseAcc = fighterAccuracy(attacker);
   const isPlayerT = !!target.isPlayer;
   const eva = fighterEvasion(target);
-  const atkXushi = getEnemySkillValue('xushi', attacker);
-  const defXushi = isPlayerT ? getXushiPoints() : getEnemySkillValue('xushi', target);
+  const atkXushi = fighterXushiPoints(attacker);
+  const defXushi = fighterXushiPoints(target);
   const enemyXushi = Math.random() < Math.min(1, Math.max(0, (atkXushi - defXushi / 2) * 0.01));
   let acc = baseAcc;
   let overflow = 0;
@@ -523,8 +634,12 @@ function resolveAllyDodge(attacker, target) {
   } else if (!dodged && target.qingyuanTrait && rollDodge(acc, Math.max(0, eva - 0.3))) {
     dodged = true; dodgeKind = 'qingyuan';
   }
-  if (!dodged && isPlayerT && Math.random() < getShenningRate(getEnemySkillValue('shenning', attacker)) && rollDodge(acc, eva + 0.3)) {
-    dodged = true; dodgeKind = 'shenning';
+  if (!dodged && isPlayerT) {
+    const atkShen = fighterShenningPoints(attacker);
+    const defShen = fighterShenningPoints(target);
+    if (Math.random() < getShenningRate(atkShen, defShen) && rollDodge(acc, eva + getShenningEvaBonus(atkShen, defShen))) {
+      dodged = true; dodgeKind = 'shenning';
+    }
   }
   return { dodged, dodgeKind, acc, eva, overflow, enemyXushi };
 }
@@ -582,7 +697,20 @@ function getPlayerAttackStyle() {
   if (sel === 'jiusi' && getJiusiLevel() > 0) return 'jiusi';
   if (sel === 'paodingDao' && hasPaodingDao()) return 'paodingDao';
   if (sel === 'taiyi' && getTaiyiLevel() > 0) return 'taiyi';
+  if (sel === 'shanjun' && typeof getShanjunLevel === 'function' && getShanjunLevel() > 0) return 'shanjun';
   return 'zhenshan';
+}
+
+function getPlayerMianmianRateForEnemy(enemy) {
+  const pf = playerFighter();
+  const myMian = pf ? fighterMianmianPoints(pf) : getMianmianPoints();
+  return getMianmianRate(getEnemySkillValue('mianmian', enemy), myMian);
+}
+
+function getPlayerMianmianScaleForEnemy(enemy) {
+  const pf = playerFighter();
+  const myMian = pf ? fighterMianmianPoints(pf) : getMianmianPoints();
+  return getMianmianDamageScale(getEnemySkillValue('mianmian', enemy), myMian);
 }
 
 function doPlayerAttack() {
@@ -595,6 +723,7 @@ function doPlayerAttack() {
     if (sid === 'jiusi' && getJiusiLevel() > 0) return doJiusiAttack();
     if (sid === 'paodingDao' && hasPaodingDao()) return doPaodingDaoAttack();
     if (sid === 'taiyi' && getTaiyiLevel() > 0) return doTaiyiAttack();
+    if (sid === 'shanjun' && typeof getShanjunLevel === 'function' && getShanjunLevel() > 0) return doShanjunAttack();
     if (sid === 'jinzhen' && typeof hasJinzhenTechnique === 'function' && hasJinzhenTechnique()) return doPlayerJinzhen();
     if (sid) return;
   }
@@ -603,6 +732,7 @@ function doPlayerAttack() {
   if (style === 'jiusi') return doJiusiAttack();
   if (style === 'paodingDao') return doPaodingDaoAttack();
   if (style === 'taiyi') return doTaiyiAttack();
+  if (style === 'shanjun') return doShanjunAttack();
   return doZhenshanAttack();
 }
 
@@ -625,13 +755,13 @@ function doZhenshanAttack() {
   performWangbaStrike(stats, effectMultiplier, 1, primary);
   if (battle.over) return;
 
-  const mianmianCount = rollMianmianCount(getMianmianRate(getEnemySkillValue('mianmian', primary)));
+  const mianmianCount = rollMianmianCount(getPlayerMianmianRateForEnemy(primary));
   for (let c = 0; c < mianmianCount; c++) {
     if (battle.over) return;
     const t = pickWeightedTarget((battle.enemies || []).filter(f => f && f.hp > 0));
     if (!t) return;
     addLog('【延绵不绝】你气机未断，招式连绵再起！', 'crit');
-    performWangbaStrike(stats, 1, 0.3, t);
+    performWangbaStrike(stats, 1, getPlayerMianmianScaleForEnemy(t), t);
     if (battle.over) return;
   }
 }
@@ -655,13 +785,13 @@ function doFeishipoAttack() {
   performFeishipoStrike(stats, effectMultiplier, 1, primary);
   if (battle.over) return;
 
-  const mianmianCount = rollMianmianCount(getMianmianRate(getEnemySkillValue('mianmian', primary)));
+  const mianmianCount = rollMianmianCount(getPlayerMianmianRateForEnemy(primary));
   for (let c = 0; c < mianmianCount; c++) {
     if (battle.over) return;
     const t = pickWeightedTarget((battle.enemies || []).filter(f => f && f.hp > 0));
     if (!t) return;
     addLog('【延绵不绝】你气机未断，招式连绵再起！', 'crit');
-    performFeishipoStrike(stats, 1, 0.3, t);
+    performFeishipoStrike(stats, 1, getPlayerMianmianScaleForEnemy(t), t);
     if (battle.over) return;
   }
 }
@@ -675,13 +805,13 @@ function doJiusiAttack() {
   performJiusiStrike(stats, 1, 1, primary);
   if (battle.over) return;
 
-  const mianmianCount = rollMianmianCount(getMianmianRate(getEnemySkillValue('mianmian', primary)));
+  const mianmianCount = rollMianmianCount(getPlayerMianmianRateForEnemy(primary));
   for (let c = 0; c < mianmianCount; c++) {
     if (battle.over) return;
     const t = pickWeightedTarget((battle.enemies || []).filter(f => f && f.hp > 0));
     if (!t) return;
     addLog('【延绵不绝】你气机未断，招式连绵再起！', 'crit');
-    performJiusiStrike(stats, 1, 0.3, t);
+    performJiusiStrike(stats, 1, getPlayerMianmianScaleForEnemy(t), t);
     if (battle.over) return;
   }
 }
@@ -695,13 +825,13 @@ function doPaodingDaoAttack() {
   performPaodingDaoStrike(stats, 1, 1, primary);
   if (battle.over) return;
 
-  const mianmianCount = rollMianmianCount(getMianmianRate(getEnemySkillValue('mianmian', primary)));
+  const mianmianCount = rollMianmianCount(getPlayerMianmianRateForEnemy(primary));
   for (let c = 0; c < mianmianCount; c++) {
     if (battle.over) return;
     const t = pickWeightedTarget((battle.enemies || []).filter(f => f && f.hp > 0));
     if (!t) return;
     addLog('【延绵不绝】你气机未断，招式连绵再起！', 'crit');
-    performPaodingDaoStrike(stats, 1, 0.3, t);
+    performPaodingDaoStrike(stats, 1, getPlayerMianmianScaleForEnemy(t), t);
     if (battle.over) return;
   }
 }
@@ -715,13 +845,33 @@ function doTaiyiAttack() {
   performTaiyiStrike(stats, 1, 1, primary);
   if (battle.over) return;
 
-  const mianmianCount = rollMianmianCount(getMianmianRate(getEnemySkillValue('mianmian', primary)));
+  const mianmianCount = rollMianmianCount(getPlayerMianmianRateForEnemy(primary));
   for (let c = 0; c < mianmianCount; c++) {
     if (battle.over) return;
     const t = pickWeightedTarget((battle.enemies || []).filter(f => f && f.hp > 0));
     if (!t) return;
     addLog('【延绵不绝】你气机未断，招式连绵再起！', 'crit');
-    performTaiyiStrike(stats, 1, 0.3, t);
+    performTaiyiStrike(stats, 1, getPlayerMianmianScaleForEnemy(t), t);
+    if (battle.over) return;
+  }
+}
+
+function doShanjunAttack() {
+  const primary = pickWeightedTarget((battle.enemies || []).filter(f => f && f.hp > 0));
+  if (!primary) return;
+  const level = getShanjunLevel();
+  const stats = getShanjunStats(level);
+
+  performShanjunStrike(stats, 1, 1, primary);
+  if (battle.over) return;
+
+  const mianmianCount = rollMianmianCount(getPlayerMianmianRateForEnemy(primary));
+  for (let c = 0; c < mianmianCount; c++) {
+    if (battle.over) return;
+    const t = pickWeightedTarget((battle.enemies || []).filter(f => f && f.hp > 0));
+    if (!t) return;
+    addLog('【延绵不绝】你气机未断，招式连绵再起！', 'crit');
+    performShanjunStrike(stats, 1, getPlayerMianmianScaleForEnemy(t), t);
     if (battle.over) return;
   }
 }
@@ -794,46 +944,51 @@ function performJiusiStrike(stats, effectMultiplier, scale, target, opts) {
   return res;
 }
 
-function triggerTaiyiJianqiBonusHits(attacker, sideList, target, qiLayers, isHundred) {
-  const count = Math.max(0, Math.floor(Number(qiLayers) || 0));
+function triggerTaiyiJianqiBonusHits(attacker, sideList, target, taiyiLv) {
+  const count = Math.floor(Math.max(0, Number(taiyiLv) || 0) / 10);
   if (count <= 0 || !attacker || attacker.hp <= 0 || battle.over) return;
-  const dmgMult = isHundred ? 0.2 : 0.1;
+  const swordVal = Math.max(0, fighterAttackValue(attacker, 'sword'));
+  const neiVal = Math.max(0, fighterNeiLi(attacker)) / 20;
+  const hitBase = swordVal + neiVal;
+  if (hitBase <= 0) return;
   let cur = (target && target.hp > 0) ? target : pickWeightedTarget((sideList || []).filter(f => f && f.hp > 0));
   if (!cur) return;
-  let hitsDone = 0;
   let appliedTotal = 0;
   let absorbedTotal = 0;
   let yuxuTotal = 0;
-  const acc = fighterAccuracy(attacker);
+  const scaleMult = attacker.isCompanion ? COMPANION_DAMAGE_SCALE : 1;
+  const dealMult = Number(attacker.damageDealtMult) > 0 ? Number(attacker.damageDealtMult) : 1;
   for (let i = 0; i < count; i++) {
     const alive = (sideList || []).filter(f => f && f.hp > 0);
     if (!alive.length || battle.over) break;
     if (!cur || cur.hp <= 0) cur = pickWeightedTarget(alive);
     if (!cur) break;
-    if (Math.random() >= calcHitChance(acc, fighterEvasion(cur))) continue;
-    let dmg = attacker.isPlayer
-      ? calcTaiyiDamage(dmgMult, 1, cur)
-      : calcFighterAttackDamage(attacker, cur, dmgMult);
-    if (Number(attacker.damageDealtMult) > 0) dmg *= Number(attacker.damageDealtMult);
+    let dmg = hitBase * scaleMult * dealMult;
     if (Number(cur.damageTakenMult) > 0) dmg *= Number(cur.damageTakenMult);
     dmg = Math.max(0, Math.round(dmg * 10) / 10);
     const res = dealSegmentDamage(sideList, cur, dmg);
-    hitsDone++;
     appliedTotal += res.applied;
     absorbedTotal += res.absorbed;
     yuxuTotal += (res.yuxuAbsorbed || 0);
     cur = res.finalAlive;
   }
   const who = attacker.isPlayer ? '你' : attacker.name;
-  const notes = [`${hitsDone}/${count}道命中`];
+  const notes = [`附加 ${count} 段`];
   if (absorbedTotal > 0) notes.push(`浩然气化去 ${fmtNum(absorbedTotal)} 点`);
-  if (yuxuTotal > 0) notes.push(`先天罡气抵消 ${fmtNum(yuxuTotal)} 点`);
-  addLog(`【太乙剑气】${who}剑意余韵破空而出，额外造成 ${fmtNum(Math.round(appliedTotal * 10) / 10)} 点剑法伤害（${notes.join('，')}）`, 'crit');
+  if (yuxuTotal > 0) notes.push(`先天罡气抵消 ${fmtNum(Math.round(yuxuTotal * 10) / 10)} 点`);
+  addLog(`【太乙剑气】${who}剑气激荡，额外造成 ${fmtNum(Math.round(appliedTotal * 10) / 10)} 点剑法伤害（${notes.join('，')}）`, 'crit');
 }
 
 function performTaiyiStrike(stats, effectMultiplier, scale, target) {
   const pf = playerFighter();
   const level = getTaiyiLevel();
+  const prevLayers = pf ? (Number(pf.taiyiLayers) || 0) : 0;
+  const wasFullTaiyi = prevLayers >= TAIYI_MAX_LAYERS;
+  if (pf && pf.hp > 0 && level >= 70 && wasFullTaiyi && !pf.taiyiJianqiBuff) {
+    pf.taiyiJianqiBuff = true;
+    addLog('【太乙剑气】你【太乙】已满九层，施展太乙伏魔剑引动周身剑气，获得【太乙剑气】！', 'crit');
+  }
+  const accMult = level >= 10 ? (1 + Math.max(0, pf ? fighterAccuracy(pf) : getAccuracyRate()) * 0.1) : 1;
   const res = performStrike({
     name: '太乙伏魔剑',
     stats,
@@ -842,21 +997,18 @@ function performTaiyiStrike(stats, effectMultiplier, scale, target) {
     target,
     vulnerable: false,
     isSwordSkill: true,
-    calcDamage: (mult, eff, e) => calcTaiyiDamage(mult, eff, e)
+    calcDamage: (mult, eff, e) => calcTaiyiDamage(mult, eff, e) * accMult
   });
   if (pf && pf.hp > 0) {
-    const hitCount = res ? res.hitSegments : 0;
-    if (level >= 25 && hitCount > 0 && (Number(pf.taiyiLayers) || 0) > 0) {
-      const consumed = Number(pf.taiyiLayers) || 0;
-      pf.taiyiLayers = 0;
-      pf.taiyiJianqiBuff = (Number(pf.taiyiJianqiBuff) || 0) + consumed;
-      addLog(`【太乙剑气】你收剑凝神，将 ${consumed} 层【太乙】化为【太乙剑气】！`, 'crit');
+    const stackGain = level >= 35 ? 3 : 1;
+    const nextLayers = Math.min(TAIYI_MAX_LAYERS, prevLayers + stackGain);
+    if (nextLayers !== prevLayers) {
+      pf.taiyiLayers = nextLayers;
+      addLog(`【太乙】你施展太乙伏魔剑，【太乙】叠至 ${pf.taiyiLayers} 层。`, 'win');
     }
-    if ((hitCount === 0 && level >= 10) || level >= 70) {
-      const prev = Number(pf.taiyiLayers) || 0;
-      pf.taiyiLayers = Math.min(TAIYI_MAX_LAYERS, prev + 1);
-      if (level >= 35) pf.taiyiEvaBuff = true;
-      addLog(`【太乙】${hitCount === 0 ? '招式落空而剑势更蓄，' : ''}【太乙】叠至 ${pf.taiyiLayers} 层${level >= 35 ? '，获得【遁影】' : ''}。`, 'win');
+    if (level >= 25 && res && res.hitSegments >= stats.hits && stats.hits > 0) {
+      pf.taiyiEvaBuff = true;
+      addLog('【太乙伏魔剑】全数命中！闪避率提升 100%，持续至敌人下次攻击结束。', 'win');
     }
   }
   return res;
@@ -901,6 +1053,20 @@ function performPaodingDaoStrike(stats, effectMultiplier, scale, target) {
   });
 }
 
+function performShanjunStrike(stats, effectMultiplier, scale, target) {
+  const pf = playerFighter();
+  return performStrike({
+    name: '山君啸月',
+    stats,
+    effectMultiplier,
+    scale,
+    target,
+    vulnerable: false,
+    isShanjun: true,
+    calcDamage: (mult, eff, e) => calcShanjunDamage(mult, eff, e, pf ? pf.shanjunLayers : 0, pf ? pf.yinjianLevel : getYinjianLevel())
+  });
+}
+
 function performStrike(opts) {
   const initialTarget = opts.target || pickWeightedTarget((battle.enemies || []).filter(f => f && f.hp > 0));
   if (!initialTarget || initialTarget.hp <= 0) return null;
@@ -910,18 +1076,22 @@ function performStrike(opts) {
   const name = opts.name;
   const effectMultiplier = Number(opts.effectMultiplier) || 1;
   const scale = Number(opts.scale) || 1;
+  const isShanjun = !!opts.isShanjun;
 
   const defenderHadEvaBuff = !!initialTarget.taiyiEvaBuff;
   const defenderHadYuxuShield = (Number(initialTarget.yuxuShield) || 0) > 0;
 
   if (consumeLingxuFirstDodge(initialTarget, pf, stats.hits)) {
+    if (isShanjun && pf) pf.shanjunFirstCastUsed = true;
     if (typeof storyBattleAfterAttack === 'function') {
       storyBattleAfterAttack({ attacker: pf, target: initialTarget, hitSegments: 0, missSegments: stats.hits });
     }
     return { hitSegments: 0, missSegments: stats.hits };
   }
 
-  const xushi = Math.random() < Math.min(1, getXushiRate(getEnemySkillValue('xushi', initialTarget)));
+  const atkXushi = pf ? fighterXushiPoints(pf) : getXushiPoints();
+  const defXushi = fighterXushiPoints(initialTarget);
+  const xushi = Math.random() < Math.min(1, Math.max(0, atkXushi - defXushi / 2) * 0.01);
   const baseAcc = pf ? fighterAccuracy(pf) : getAccuracyRate();
   let acc = baseAcc;
   let xuriOverflow = 0;
@@ -931,7 +1101,8 @@ function performStrike(opts) {
   }
   acc += Number(opts.accuracyBonus) || 0;
 
-  const yiji = pf ? resolveAttackYiji(pf, initialTarget) : { triggered: false, mult: 1 };
+  const yiji = pf ? resolveAttackYiji(pf, initialTarget, { isShanjun }) : { triggered: false, mult: 1 };
+  const shanjunSureHit = isShanjun && yiji.triggered && (Number(pf && pf.shanjunLevel) || 0) >= 20;
   const xiejin = pf ? resolveAttackXiejin(initialTarget, pf) : { triggered: false, reduce: 0 };
   let xiejinPool = xiejin.triggered ? xiejin.reduce : 0;
   let xiejinReducedTotal = 0;
@@ -953,7 +1124,7 @@ function performStrike(opts) {
     if (!cur || cur.hp <= 0) cur = pickWeightedTarget(alive);
     if (!cur) break;
     const e = cur;
-    const hitChance = calcHitChance(acc, fighterEvasion(e));
+    const hitChance = shanjunSureHit ? 1 : calcHitChance(acc, fighterEvasion(e));
     if (Math.random() >= hitChance) { missSegments++; continue; }
     let dmg = opts.calcDamage(stats.multiplier, effectMultiplier, e);
     if (xuriOverflow > 0) dmg *= (1 + xuriOverflow);
@@ -996,8 +1167,15 @@ function performStrike(opts) {
     if (pf && pf.hp <= 0) break;
   }
 
+  if (isShanjun && pf) {
+    pf.shanjunFirstCastUsed = true;
+  }
+
   if (hitSegments <= 0) {
     addLog(`你施展【${name}】，却尽数被闪避（命中率 ${formatPercent(calcHitChance(acc, fighterEvasion(initialTarget)))}）`, '');
+    if (isShanjun && yiji.triggered && pf && pf.hp > 0) {
+      grantShanjunStack(pf, 1);
+    }
     applyCompleteAttackDefenseReactions({
       attacker: pf,
       defender: initialTarget,
@@ -1023,13 +1201,14 @@ function performStrike(opts) {
   const targetText = touched.size > 0 ? [...touched.keys()].join('、') : (initialTarget.name || '');
   const detail = [`${hitSegments}段命中`];
   if (missSegments) detail.push(`${missSegments}段被闪避`);
+  if (shanjunSureHit) detail.push('必定命中');
   if (xushi) detail.push(`虚实莫测·命中 ${formatPercent(calcHitChance(acc, fighterEvasion(initialTarget)))}`);
   if (xuriOverflow > 0) detail.push(`溢出命中增伤 +${Math.round(xuriOverflow * 100)}%`);
   if (yiji.triggered) detail.push(`一击制敌${yiji.halvedByZhuxie ? '（诸邪辟易减半）' : ''} ×${yiji.mult.toFixed(2)}`);
   if (xiejinReducedTotal > 0) detail.push(`卸劲归元减免 ${fmtNum(Math.round(xiejinReducedTotal * 10) / 10)} 点`);
   if (absorbedTotal > 0) detail.push(`浩然气化去 ${fmtNum(absorbedTotal)} 点`);
   if (yuxuAbsorbedTotal > 0) detail.push(`先天罡气抵消 ${fmtNum(Math.round(yuxuAbsorbedTotal * 10) / 10)} 点`);
-  if (scale < 1) detail.push(`效果 ${Math.round(scale * 100)}%`);
+  if (Math.abs(scale - 1) > 1e-6) detail.push(`效果 ${Math.round(scale * 100)}%`);
   if (kills.length) detail.push(`击倒 ${[...new Set(kills)].join('、')}`);
   if (touched.size > 1) {
     detail.push([...touched.entries()].map(([n, t]) => `${n} ${fmtNum(Math.round(t.applied * 10) / 10)} 点`).join('，'));
@@ -1038,10 +1217,20 @@ function performStrike(opts) {
   addLog(`你施展【${name}】，对${targetText}造成 ${fmtNum(totalDamage)} 点伤害（${detail.join('，')}）`, 'dmg');
   shakeCard(cur || initialTarget);
 
-  if (opts.isSwordSkill && !opts.isSubHit && pf && pf.hp > 0 && (Number(pf.taiyiJianqiBuff) || 0) > 0 && !battle.over) {
-    const qLayers = Number(pf.taiyiJianqiBuff) || 0;
-    pf.taiyiJianqiBuff = 0;
-    triggerTaiyiJianqiBonusHits(pf, battle.enemies, cur || initialTarget, qLayers, getTaiyiLevel() >= 100);
+  if (isShanjun && pf && pf.hp > 0) {
+    if ((Number(pf.yinjianLevel) || 0) >= 50 && totalDamage > 0 && pf.hp < pf.maxHp) {
+      const beforeHp = pf.hp;
+      pf.hp = Math.min(pf.maxHp, pf.hp + totalDamage * 0.25);
+      const healed = Math.round((pf.hp - beforeHp) * 10) / 10;
+      if (healed > 0) addLog(`【饮涧功】你刀势回流，恢复 ${fmtNum(healed)} 点气血！`, 'win');
+    }
+    if (yiji.triggered) {
+      grantShanjunStack(pf, 1);
+    }
+  }
+
+  if (opts.isSwordSkill && !opts.isSubHit && pf && pf.hp > 0 && pf.taiyiJianqiBuff && !battle.over) {
+    triggerTaiyiJianqiBonusHits(pf, battle.enemies, cur || initialTarget, getTaiyiLevel());
   }
 
   applyCompleteAttackDefenseReactions({
@@ -1052,6 +1241,15 @@ function performStrike(opts) {
     hitSegments,
     missSegments
   });
+
+  if (typeof storyBattleAfterAttack === 'function') {
+    storyBattleAfterAttack({
+      attacker: pf,
+      target: initialTarget,
+      hitSegments,
+      missSegments
+    });
+  }
 
   if (initialTarget.hp > 0 && !battle.over) doWujiuCounter(initialTarget, stats.hits, pf);
   return { hitSegments, missSegments };
@@ -1073,6 +1271,7 @@ function doWujiuCounter(e, hits, attacker) {
   const against = fighterDefenseValue(target, 'fist');
   const perHit = Math.max(0, Math.round((20 + own + (own - against / 2) * 2.5) * (0.1 * stacks) * 2 * 10) / 10);
   const hitCount = Math.max(1, Number(hits) || 1);
+  const defenderHadYuxuShield = (Number(target.yuxuShield) || 0) > 0;
   const totalDR = fighterDR(target);
   let dmg = Math.max(0, Math.round((perHit * hitCount - totalDR) * 10) / 10);
   if (Number(target.damageTakenMult) > 0) dmg = Math.round(dmg * Number(target.damageTakenMult) * 10) / 10;
@@ -1080,6 +1279,7 @@ function doWujiuCounter(e, hits, attacker) {
   const who = target.isPlayer ? '你' : target.name;
   addLog(`【无咎】${e.name} 回防了破绽之处并顺势反击，以${hitCount}指伤${who} ${fmtNum(Math.round(res.applied * 10) / 10)} 点${res.yuxuAbsorbed > 0 ? `（先天罡气抵消 ${fmtNum(Math.round(res.yuxuAbsorbed * 10) / 10)} 点）` : ''}（消耗 1 层，剩余 ${e.wujiuStacks} 层）`, 'dmg');
   shakeCard(target);
+  applyCompleteAttackDefenseReactions({ attacker: e, defender: target, defenderHadEvaBuff: false, defenderHadYuxuShield, hitSegments: 1, missSegments: 0 });
   if (target.hp <= 0) {
     target.hp = 0;
     addLog(`${target.name} 倒下了！`, 'dmg');
@@ -1166,9 +1366,177 @@ function doJinzhen(e, injured) {
   addLog(`【金针渡穴】${caster} 收针调息，三息之内不再动作。`, '');
 }
 
+function executeEnemyAttackWithSpec(e, target, a, opts) {
+  if (!e || e.hp <= 0 || !target || target.hp <= 0 || !a) return;
+  const who = target.isPlayer ? '你' : target.name;
+  const defenderHadEvaBuff = !!target.taiyiEvaBuff;
+  const defenderHadYuxuShield = (Number(target.yuxuShield) || 0) > 0;
+  const scale = Number(opts && opts.scale) > 0 ? Number(opts.scale) : 1;
+
+  const hits = Math.max(1, Number((opts && opts.hits) != null ? opts.hits : a.hits) || 1);
+  const taiyiLv = Number(e.taiyiLevel) || 0;
+  const shanjunLv = Number(e.shanjunLevel) || 0;
+  const yinjianLv = Number(e.yinjianLevel) || 0;
+  const isTaiyiSkill = a.name === '太乙伏魔剑';
+  const isShanjunSkill = a.name === '山君啸月';
+  const prevTaiyiLayers = Number(e.taiyiLayers) || 0;
+  const wasFullTaiyi = isTaiyiSkill && prevTaiyiLayers >= TAIYI_MAX_LAYERS;
+  if (isTaiyiSkill && taiyiLv >= 70 && wasFullTaiyi && !e.taiyiJianqiBuff) {
+    e.taiyiJianqiBuff = true;
+    addLog(`【太乙剑气】${e.name}【太乙】已满九层，凝成【太乙剑气】！`, '');
+  }
+  if (consumeLingxuFirstDodge(target, e, hits)) {
+    if (isShanjunSkill) e.shanjunFirstCastUsed = true;
+    if (isTaiyiSkill && e.hp > 0) {
+      const nextLayers = Math.min(TAIYI_MAX_LAYERS, prevTaiyiLayers + (taiyiLv >= 35 ? 3 : 1));
+      if (nextLayers !== prevTaiyiLayers) {
+        e.taiyiLayers = nextLayers;
+        addLog(`【太乙】${e.name}的【太乙】叠至 ${e.taiyiLayers} 层。`, '');
+      }
+    }
+    return;
+  }
+
+  const yiji = resolveAttackYiji(e, target, { isShanjun: isShanjunSkill });
+  const shanjunSureHit = isShanjunSkill && yiji.triggered && shanjunLv >= 20;
+
+  const own = fighterAttackValue(e, a.stat);
+  const against = fighterDefenseValue(target, a.stat);
+  let perHit = Math.max(0, (20 + own + (own - against / 2) * 2.5) * (Number(a.multiplier) || 0) * 2);
+  if (isTaiyiSkill && taiyiLv >= 10) {
+    perHit *= (1 + Math.max(0, fighterAccuracy(e)) * 0.1);
+  }
+  if (isShanjunSkill) {
+    const sjPer = yinjianLv >= 35 ? 0.07 : 0.05;
+    perHit *= (1 + Math.min(SHANJUN_MAX_LAYERS, Number(e.shanjunLayers) || 0) * sjPer);
+  }
+
+  let landed = 0;
+  let missed = 0;
+  let lastDodgeKind = '';
+  let hitRawTotal = 0;
+  let maxOverflow = 0;
+  let anyEnemyXushi = false;
+  let lastAcc = fighterAccuracy(e);
+  let lastEva = fighterEvasion(target);
+
+  for (let i = 0; i < hits; i++) {
+    if (!shanjunSureHit) {
+      const dodge = resolveAllyDodge(e, target);
+      if (dodge.dodged) {
+        missed++;
+        if (dodge.dodgeKind) lastDodgeKind = dodge.dodgeKind;
+        continue;
+      }
+      if (dodge.enemyXushi) anyEnemyXushi = true;
+      if (dodge.overflow > maxOverflow) maxOverflow = dodge.overflow;
+      lastAcc = dodge.acc;
+      lastEva = dodge.eva;
+      hitRawTotal += perHit * (dodge.overflow > 0 ? (1 + dodge.overflow) : 1);
+    } else {
+      hitRawTotal += perHit;
+    }
+    landed++;
+  }
+
+  if (isShanjunSkill) e.shanjunFirstCastUsed = true;
+
+  if (landed <= 0) {
+    const pfx = (opts && opts.prefix) || '';
+    addLog(
+      lastDodgeKind === 'qingyuan'
+        ? `${pfx}【青鸢飞纵】${who}借势再折，第二次判定中避过${e.name}的攻击！`
+        : (lastDodgeKind === 'shenning'
+          ? `${pfx}【神宁气静】${who}心如止水，看破来势，再避${e.name}的攻击！`
+          : `${pfx}${who}侧身避开了${e.name}的攻击。`),
+      lastDodgeKind ? 'win' : ''
+    );
+    if (isShanjunSkill && yiji.triggered && e.hp > 0) grantShanjunStack(e, 1);
+    if (isTaiyiSkill && e.hp > 0) {
+      const nextLayers = Math.min(TAIYI_MAX_LAYERS, prevTaiyiLayers + (taiyiLv >= 35 ? 3 : 1));
+      if (nextLayers !== prevTaiyiLayers) {
+        e.taiyiLayers = nextLayers;
+        addLog(`【太乙】${e.name}的【太乙】叠至 ${e.taiyiLayers} 层。`, '');
+      }
+    }
+    applyCompleteAttackDefenseReactions({ attacker: e, defender: target, defenderHadEvaBuff, defenderHadYuxuShield, hitSegments: 0, missSegments: missed });
+    if (missed > 0 && !(opts && opts.isCounter)) tryPlayerJiusiCounter(e, target, missed);
+    return;
+  }
+
+  const avgMult = (perHit > 0 && landed > 0) ? (hitRawTotal / (perHit * landed)) : 1;
+  let dmg = Math.max(0, perHit * landed - fighterDR(target)) * avgMult;
+  if (yiji.triggered) dmg *= yiji.mult;
+  if (Number(e.damageDealtMult) > 0) dmg *= Number(e.damageDealtMult);
+  if (Number(target.damageTakenMult) > 0) dmg *= Number(target.damageTakenMult);
+  dmg *= scale;
+  const xiejin = resolveAttackXiejin(target, e);
+  let xiejinCut = 0;
+  if (xiejin.triggered && dmg > 0) {
+    xiejinCut = Math.min(dmg, xiejin.reduce);
+    dmg = Math.max(0, dmg - xiejinCut);
+  }
+  dmg = Math.round(dmg * 10) / 10;
+
+  const res = applyDamageToFighter(target, dmg);
+  const notes = [];
+  if (hits > 1 || (opts && opts.isCounter)) notes.push(`${landed}段命中`);
+  if (missed > 0) notes.push(`${missed}段被闪避`);
+  if (shanjunSureHit) notes.push('必定命中');
+  if (anyEnemyXushi) notes.push(`虚实莫测·命中 ${formatPercent(calcHitChance(lastAcc, lastEva))}`);
+  if (maxOverflow > 0) notes.push(`溢出命中增伤 +${Math.round(maxOverflow * 100)}%`);
+  if (yiji.triggered) notes.push(`一击制敌${yiji.halvedByZhuxie ? '（诸邪辟易减半）' : ''} ×${yiji.mult.toFixed(2)}`);
+  if (xiejinCut > 0) notes.push(`卸劲归元减免 ${fmtNum(Math.round(xiejinCut * 10) / 10)} 点`);
+  if (res.yuxuAbsorbed > 0) notes.push(`先天罡气抵消 ${fmtNum(Math.round(res.yuxuAbsorbed * 10) / 10)} 点`);
+  if (Math.abs(scale - 1) > 1e-6) notes.push(`威力 ${Math.round(scale * 100)}%`);
+  addLog(`${(opts && opts.prefix) || ''}${e.name} 施展【${a.name}】，对${who}造成 ${fmtNum(Math.round(res.applied * 10) / 10)} 点伤害${notes.length ? `（${notes.join('，')}）` : ''}`, 'dmg');
+  shakeCard(target);
+
+  if (isShanjunSkill && e.hp > 0) {
+    if (yinjianLv >= 50 && res.applied > 0 && e.hp < e.maxHp) {
+      const beforeHp = e.hp;
+      e.hp = Math.min(e.maxHp, e.hp + res.applied * 0.25);
+      const healed = Math.round((e.hp - beforeHp) * 10) / 10;
+      if (healed > 0) addLog(`【饮涧功】${e.name}刀势回流，恢复 ${fmtNum(healed)} 点气血！`, '');
+    }
+    if (yiji.triggered) grantShanjunStack(e, 1);
+  }
+
+  if ((a.stat === 'sword' || isTaiyiSkill) && target.hp > 0 && e.taiyiJianqiBuff && taiyiLv >= 70 && !battle.over) {
+    triggerTaiyiJianqiBonusHits(e, battle.allies, target, taiyiLv);
+  }
+  if (isTaiyiSkill && e.hp > 0) {
+    const nextLayers = Math.min(TAIYI_MAX_LAYERS, prevTaiyiLayers + (taiyiLv >= 35 ? 3 : 1));
+    if (nextLayers !== prevTaiyiLayers) {
+      e.taiyiLayers = nextLayers;
+      addLog(`【太乙】${e.name}的【太乙】叠至 ${e.taiyiLayers} 层。`, '');
+    }
+    if (taiyiLv >= 25 && landed >= hits && hits > 0) {
+      e.taiyiEvaBuff = true;
+      addLog(`【太乙伏魔剑】${e.name}全数命中，闪避率提升 100%（持续至下次受击结束）。`, '');
+    }
+  }
+
+  if (a.bleed && target.hp > 0) {
+    const bleedHits = Math.max(1, landed);
+    target.bleedStacks = Math.floor((Number(target.bleedStacks) || 0) + bleedHits);
+    if (!target.bleedNextAt) target.bleedNextAt = (typeof getGameClockMs === 'function' ? getGameClockMs() : Date.now()) + 1000;
+    addLog(`【流血】${who}被${a.name}咬中，流血叠加至 ${target.bleedStacks} 层。`, 'dmg');
+  }
+
+  applyCompleteAttackDefenseReactions({ attacker: e, defender: target, defenderHadEvaBuff, defenderHadYuxuShield, hitSegments: landed, missSegments: missed });
+
+  if (target.hp <= 0) {
+    target.hp = 0;
+    addLog(`${target.name} 倒下了！`, 'dmg');
+  } else if (missed > 0 && !(opts && opts.isCounter)) {
+    tryPlayerJiusiCounter(e, target, missed);
+  }
+}
+
 function doEnemyAttack(e) {
   if (!e || e.hp <= 0) return;
-  /* 剧情战斗可完全接管某名敌人的行动（如裴文秀） */
+  /* 剧情战斗可完全接管某名敌人的行动（如裴文秀、谢小菊） */
   if (typeof storyBattleEnemyAction === 'function' && storyBattleEnemyAction(e)) return;
   if (e.npcId === 'zhaoDaifu' && !e.confused) { doZhaoDaifuAction(e); return; }
 
@@ -1201,119 +1569,7 @@ function doEnemyAttack(e) {
   const defenderHadYuxuShield = (Number(target.yuxuShield) || 0) > 0;
 
   if (e.attack) {
-    const a = e.attack;
-    const hits = Math.max(1, Number(a.hits) || 1);
-    if (consumeLingxuFirstDodge(target, e, hits)) return;
-
-    const own = fighterAttackValue(e, a.stat);
-    const against = fighterDefenseValue(target, a.stat);
-    const perHit = Math.max(0, (20 + own + (own - against / 2) * 2.5) * (Number(a.multiplier) || 0) * 2);
-
-    let landed = 0;
-    let missed = 0;
-    let lastDodgeKind = '';
-    let hitRawTotal = 0;
-    let maxOverflow = 0;
-    let anyEnemyXushi = false;
-    let lastAcc = fighterAccuracy(e);
-    let lastEva = fighterEvasion(target);
-
-    for (let i = 0; i < hits; i++) {
-      const dodge = resolveAllyDodge(e, target);
-      if (dodge.dodged) {
-        missed++;
-        if (dodge.dodgeKind) lastDodgeKind = dodge.dodgeKind;
-        continue;
-      }
-      landed++;
-      if (dodge.enemyXushi) anyEnemyXushi = true;
-      if (dodge.overflow > maxOverflow) maxOverflow = dodge.overflow;
-      lastAcc = dodge.acc;
-      lastEva = dodge.eva;
-      hitRawTotal += perHit * (dodge.overflow > 0 ? (1 + dodge.overflow) : 1);
-    }
-
-    const taiyiLv = Number(e.taiyiLevel) || 0;
-    const isTaiyiSkill = a.name === '太乙伏魔剑' || taiyiLv > 0;
-
-    if (landed <= 0) {
-      addLog(
-        lastDodgeKind === 'qingyuan'
-          ? `【青鸢飞纵】${who}借势再折，第二次判定中避过${e.name}的攻击！`
-          : (lastDodgeKind === 'shenning'
-            ? `【神宁气静】${who}心如止水，看破来势，再避${e.name}的攻击！`
-            : `${who}侧身避开了${e.name}的攻击。`),
-        lastDodgeKind ? 'win' : ''
-      );
-      if (isTaiyiSkill && taiyiLv >= 10) {
-        e.taiyiLayers = Math.min(TAIYI_MAX_LAYERS, (Number(e.taiyiLayers) || 0) + 1);
-        if (taiyiLv >= 35) e.taiyiEvaBuff = true;
-        addLog(`【太乙】${e.name}剑势未竭，【太乙】叠至 ${e.taiyiLayers} 层${taiyiLv >= 35 ? '，获得【遁影】' : ''}。`, '');
-      }
-      applyCompleteAttackDefenseReactions({ attacker: e, defender: target, defenderHadEvaBuff, defenderHadYuxuShield, hitSegments: 0, missSegments: missed });
-      if (missed > 0) tryPlayerJiusiCounter(e, target, missed);
-      return;
-    }
-
-    const avgMult = (perHit > 0 && landed > 0) ? (hitRawTotal / (perHit * landed)) : 1;
-    let dmg = Math.max(0, perHit * landed - fighterDR(target)) * avgMult;
-    const yiji = resolveAttackYiji(e, target);
-    if (yiji.triggered) dmg *= yiji.mult;
-    if (Number(e.damageDealtMult) > 0) dmg *= Number(e.damageDealtMult);
-    if (Number(target.damageTakenMult) > 0) dmg *= Number(target.damageTakenMult);
-    const xiejin = resolveAttackXiejin(target, e);
-    let xiejinCut = 0;
-    if (xiejin.triggered && dmg > 0) {
-      xiejinCut = Math.min(dmg, xiejin.reduce);
-      dmg = Math.max(0, dmg - xiejinCut);
-    }
-    dmg = Math.round(dmg * 10) / 10;
-
-    const res = applyDamageToFighter(target, dmg);
-    const notes = [];
-    if (hits > 1) notes.push(`${landed}段命中`);
-    if (missed > 0) notes.push(`${missed}段被闪避`);
-    if (anyEnemyXushi) notes.push(`虚实莫测·命中 ${formatPercent(calcHitChance(lastAcc, lastEva))}`);
-    if (maxOverflow > 0) notes.push(`溢出命中增伤 +${Math.round(maxOverflow * 100)}%`);
-    if (yiji.triggered) notes.push(`一击制敌${yiji.halvedByZhuxie ? '（诸邪辟易减半）' : ''} ×${yiji.mult.toFixed(2)}`);
-    if (xiejinCut > 0) notes.push(`卸劲归元减免 ${fmtNum(Math.round(xiejinCut * 10) / 10)} 点`);
-    if (res.yuxuAbsorbed > 0) notes.push(`先天罡气抵消 ${fmtNum(Math.round(res.yuxuAbsorbed * 10) / 10)} 点`);
-    addLog(`${e.name} 施展【${a.name}】，对${who}造成 ${fmtNum(Math.round(res.applied * 10) / 10)} 点伤害${notes.length ? `（${notes.join('，')}）` : ''}`, 'dmg');
-    shakeCard(target);
-
-    if (isTaiyiSkill && target.hp > 0 && (Number(e.taiyiJianqiBuff) || 0) > 0) {
-      const qLayers = Number(e.taiyiJianqiBuff) || 0;
-      e.taiyiJianqiBuff = 0;
-      triggerTaiyiJianqiBonusHits(e, battle.allies, target, qLayers, taiyiLv >= 100);
-    }
-    if (isTaiyiSkill) {
-      if (taiyiLv >= 25 && (Number(e.taiyiLayers) || 0) > 0) {
-        const consumed = Number(e.taiyiLayers) || 0;
-        e.taiyiLayers = 0;
-        e.taiyiJianqiBuff = (Number(e.taiyiJianqiBuff) || 0) + consumed;
-        addLog(`【太乙剑气】${e.name}引动 ${consumed} 层【太乙】，凝成【太乙剑气】！`, '');
-      }
-      if (taiyiLv >= 70) {
-        e.taiyiLayers = Math.min(TAIYI_MAX_LAYERS, (Number(e.taiyiLayers) || 0) + 1);
-        e.taiyiEvaBuff = true;
-      }
-    }
-
-    if (a.bleed && target.hp > 0) {
-      const bleedHits = Math.max(1, landed);
-      target.bleedStacks = Math.floor((Number(target.bleedStacks) || 0) + bleedHits);
-      if (!target.bleedNextAt) target.bleedNextAt = (typeof getGameClockMs === 'function' ? getGameClockMs() : Date.now()) + 1000;
-      addLog(`【流血】${who}被${a.name}咬中，流血叠加至 ${target.bleedStacks} 层。`, 'dmg');
-    }
-
-    applyCompleteAttackDefenseReactions({ attacker: e, defender: target, defenderHadEvaBuff, defenderHadYuxuShield, hitSegments: landed, missSegments: missed });
-
-    if (target.hp <= 0) {
-      target.hp = 0;
-      addLog(`${target.name} 倒下了！`, 'dmg');
-    } else if (missed > 0) {
-      tryPlayerJiusiCounter(e, target, missed);
-    }
+    executeEnemyAttackWithSpec(e, target, e.attack, null);
     return;
   }
 
@@ -1430,7 +1686,19 @@ function getBondCompanionSkillSpec(skillId, f) {
       name: '太乙伏魔剑',
       hits: st.hits,
       multiplier: st.multiplier,
-      stat: 'sword'
+      stat: 'sword',
+      taiyiLevel: lv
+    };
+  }
+  if (skillId === 'shanjun' && lv > 0) {
+    const st = getShanjunStats(lv);
+    return {
+      id: 'shanjun',
+      name: '山君啸月',
+      hits: st.hits,
+      multiplier: st.multiplier,
+      stat: 'blade',
+      shanjunLevel: lv
     };
   }
   const atk = (f && f.attack) || {};
@@ -1463,13 +1731,30 @@ function doCompanionAction(f, followUpSkillId = '') {
       || resolveBondStrategySkill();
   }
   const spec = getBondCompanionSkillSpec(chosenSkillId, f);
+  const compTaiyiLv = Number(spec.taiyiLevel || f.taiyiLevel) || 0;
+  const isCompTaiyi = spec.id === 'taiyi';
+  const isCompShanjun = spec.id === 'shanjun';
+  const prevCompTaiyiLayers = Number(f.taiyiLayers) || 0;
+  if (isCompTaiyi && compTaiyiLv >= 70 && prevCompTaiyiLayers >= TAIYI_MAX_LAYERS && !f.taiyiJianqiBuff) {
+    f.taiyiJianqiBuff = true;
+    addLog(`【太乙剑气】${f.name}【太乙】已满九层，获得【太乙剑气】！`, 'crit');
+  }
 
-  const acc = (Number(f.accuracy) || 0.9) + (Number(spec.accuracyBonus) || 0);
+  const acc = fighterAccuracy(f) + (Number(spec.accuracyBonus) || 0);
+  const taiyiAccMult = (isCompTaiyi && compTaiyiLv >= 10) ? (1 + Math.max(0, fighterAccuracy(f)) * 0.1) : 1;
+  const shanjunLayerMult = isCompShanjun
+    ? (1 + Math.min(SHANJUN_MAX_LAYERS, Number(f.shanjunLayers) || 0) * ((Number(f.yinjianLevel) || 0) >= 35 ? 0.07 : 0.05))
+    : 1;
   const hits = Math.max(1, Number(spec.hits) || 1);
   const mult = Number(spec.multiplier) || 0;
   let cur = pickWeightedTarget((battle.enemies || []).filter(x => x && x.hp > 0));
   if (!cur) return;
   const firstTarget = cur;
+  const defenderHadEvaBuff = !!firstTarget.taiyiEvaBuff;
+  const defenderHadYuxuShield = (Number(firstTarget.yuxuShield) || 0) > 0;
+
+  const yiji = isCompShanjun ? resolveAttackYiji(f, firstTarget, { isShanjun: true }) : { triggered: false, mult: 1 };
+  const shanjunSureHit = isCompShanjun && yiji.triggered && (Number(f.shanjunLevel) || 0) >= 20;
 
   const hanShiLayers = spec.hanShi ? Math.min(HANSHAN_MAX_LAYERS, Number(f.hanShiLayers) || 0) : 0;
   const hanShiPerLayer = HANSHAN_CON_PER_LAYER * (spec.doubleHanShan ? 2 : 1);
@@ -1483,18 +1768,20 @@ function doCompanionAction(f, followUpSkillId = '') {
     if (!alive.length || battle.over) break;
     if (!cur || cur.hp <= 0) cur = pickWeightedTarget(alive);
     if (!cur) break;
-    const hitChance = calcHitChance(acc, fighterEvasion(cur));
+    const hitChance = shanjunSureHit ? 1 : calcHitChance(acc, fighterEvasion(cur));
     if (Math.random() >= hitChance) { missSegments++; continue; }
 
     const own = fighterAttackValue(f, spec.stat);
     const def = spec.ignoreDef ? 0 : fighterDefenseValue(cur, spec.stat);
     const hanShiBonus = spec.hanShi ? hanShiLayers * hanShiPerLayer * (Number(f.con) || 0) : 0;
-    let raw = (20 + (Number(f.con) || 0) + (own - def / 2) * 2.5 + hanShiBonus) * mult * 2;
+    let raw = (20 + (Number(f.con) || 0) + (own - def / 2) * 2.5 + hanShiBonus) * mult * 2 * taiyiAccMult * shanjunLayerMult;
+    if (yiji.triggered) raw *= yiji.mult;
     if (spec.siJin && (Number(f.siTuiLayers) || 0) >= JIUSI_SITUI_MAX) raw *= 1.45;
 
     const dmg = Math.max(0, Math.round(
       raw * COMPANION_DAMAGE_SCALE *
-      (Number(f.damageDealtMult) > 0 ? Number(f.damageDealtMult) : 1) * 10
+      (Number(f.damageDealtMult) > 0 ? Number(f.damageDealtMult) : 1) *
+      (Number(cur.damageTakenMult) > 0 ? Number(cur.damageTakenMult) : 1) * 10
     ) / 10);
     const res = dealSegmentDamage(battle.enemies, cur, dmg);
     absorbedTotal += res.absorbed;
@@ -1509,15 +1796,30 @@ function doCompanionAction(f, followUpSkillId = '') {
     cur = res.finalAlive;
   }
 
+  if (isCompShanjun) f.shanjunFirstCastUsed = true;
+
   if (spec.hanShi) {
     f.hanShiLayers = Math.min(HANSHAN_MAX_LAYERS, hanShiLayers + 1);
   }
   if (spec.siTui) {
     f.siTuiLayers = Math.min(JIUSI_SITUI_MAX, (Number(f.siTuiLayers) || 0) + 1);
   }
+  if (isCompTaiyi && f.hp > 0) {
+    const nextLayers = Math.min(TAIYI_MAX_LAYERS, prevCompTaiyiLayers + (compTaiyiLv >= 35 ? 3 : 1));
+    if (nextLayers !== prevCompTaiyiLayers) {
+      f.taiyiLayers = nextLayers;
+      addLog(`【太乙】${f.name}的【太乙】叠至 ${f.taiyiLayers} 层。`, 'win');
+    }
+    if (compTaiyiLv >= 25 && hitSegments >= hits && hits > 0) {
+      f.taiyiEvaBuff = true;
+      addLog(`【太乙伏魔剑】${f.name}全数命中，闪避率提升 100%，持续至敌人下次攻击结束。`, 'win');
+    }
+  }
 
   if (hitSegments <= 0) {
     addLog(`${f.name} 施展【${spec.name}】，被尽数闪避。`, '');
+    if (isCompShanjun && yiji.triggered && f.hp > 0) grantShanjunStack(f, 1);
+    applyCompleteAttackDefenseReactions({ attacker: f, defender: firstTarget, defenderHadEvaBuff, defenderHadYuxuShield, hitSegments: 0, missSegments });
     if (typeof storyBattleAfterAttack === 'function') {
       storyBattleAfterAttack({
         attacker: f,
@@ -1530,6 +1832,8 @@ function doCompanionAction(f, followUpSkillId = '') {
     const targetText = touched.size > 0 ? [...touched.keys()].join('、') : (firstTarget.name || '');
     const detail = [`${hitSegments}段命中`];
     if (missSegments) detail.push(`${missSegments}段被闪避`);
+    if (shanjunSureHit) detail.push('必定命中');
+    if (yiji.triggered) detail.push(`一击制敌 ×${yiji.mult.toFixed(2)}`);
     if (absorbedTotal > 0) detail.push(`浩然气化去 ${fmtNum(absorbedTotal)} 点`);
     if (kills.length) detail.push(`击倒 ${[...new Set(kills)].join('、')}`);
     if (touched.size > 1) {
@@ -1537,6 +1841,28 @@ function doCompanionAction(f, followUpSkillId = '') {
     }
     addLog(`${f.name} 施展【${spec.name}】，对${targetText}造成 ${fmtNum(Math.round(dmgTotal * 10) / 10)} 点伤害（${detail.join('，')}）`, 'dmg');
     shakeCard(cur || firstTarget);
+    if (isCompShanjun && f.hp > 0) {
+      if ((Number(f.yinjianLevel) || 0) >= 50 && dmgTotal > 0 && f.hp < f.maxHp) {
+        const beforeHp = f.hp;
+        f.hp = Math.min(f.maxHp, f.hp + dmgTotal * 0.25);
+        const healed = Math.round((f.hp - beforeHp) * 10) / 10;
+        if (healed > 0) addLog(`【饮涧功】${f.name}刀势回流，恢复 ${fmtNum(healed)} 点气血！`, 'win');
+      }
+      if (yiji.triggered) grantShanjunStack(f, 1);
+    }
+    if (spec.stat === 'sword' && f.hp > 0 && f.taiyiJianqiBuff && compTaiyiLv >= 70 && !battle.over) {
+      triggerTaiyiJianqiBonusHits(f, battle.enemies, cur || firstTarget, compTaiyiLv);
+    }
+
+    applyCompleteAttackDefenseReactions({ attacker: f, defender: firstTarget, defenderHadEvaBuff, defenderHadYuxuShield, hitSegments, missSegments });
+    if (typeof storyBattleAfterAttack === 'function') {
+      storyBattleAfterAttack({
+        attacker: f,
+        target: firstTarget,
+        hitSegments,
+        missSegments
+      });
+    }
 
     /* 同伴攻击同样会触发【无咎】反击：反击由出手的同伴本人承受（书童亦不例外） */
     const counterTarget = cur || firstTarget;
@@ -1776,13 +2102,11 @@ function battleStep(dt) {
     }
   }
 
-  /* 凌虚步百重刷新、冯虚御风 / 玉虚归真持续恢复、道渺渺【诸邪辟易】每秒驱散 5 层负面状态 */
+  /* 冯虚御风 / 玉虚归真 / 非玩家自带回血、凌虚百重 10 秒重凝、道渺渺【诸邪辟易】每秒驱散 5 层负面状态 */
   for (const f of allFighters()) {
     if (!f || f.hp <= 0) continue;
-    if (!f.lingxuFirstDodge && (Number(f.lingxuLevel) || 0) >= 100 && f.lingxuRegenNextAt && nowSt >= f.lingxuRegenNextAt) {
-      f.lingxuFirstDodge = true;
-      f.lingxuRegenNextAt = 0;
-      addLog(`【凌虚】${f.isPlayer ? '你' : f.name}周身清风再起，重新凝结【凌虚】！`, 'win');
+    if (!f.isPlayer && Number(f.hpRegen) > 0 && f.hp < f.maxHp) {
+      f.hp = Math.min(f.maxHp, f.hp + Number(f.hpRegen) * dt);
     }
     const fengxu = Number(f.fengxuLayers) || 0;
     if (fengxu > 0 && f.hp < f.maxHp) {
@@ -1790,6 +2114,11 @@ function battleStep(dt) {
     }
     if ((Number(f.yuxuLevel) || 0) >= 100 && f.hp < f.maxHp) {
       f.hp = Math.min(f.maxHp, f.hp + f.maxHp * 0.02 * dt);
+    }
+    if ((Number(f.lingxuLevel) || 0) >= 100 && !f.lingxuFirstDodge && f.lingxuRegenNextAt && nowSt >= f.lingxuRegenNextAt) {
+      f.lingxuFirstDodge = true;
+      f.lingxuRegenNextAt = 0;
+      addLog(`【凌虚】${f.isPlayer ? '你' : f.name}身形虚实再凝，重聚【凌虚】护身！`, f.side === 'ally' ? 'win' : '');
     }
     if (f.zhuXieBiYi) {
       if (!f.lastZhuXieAt) f.lastZhuXieAt = nowSt;

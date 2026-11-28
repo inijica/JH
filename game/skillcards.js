@@ -89,19 +89,41 @@ const SKILL_CARD_BUILDERS = {
   taiyi: (s, lv) => {
     const st = getTaiyiStats(lv);
     const tyMult = getPerLayerMult(getMartialSkillById('taiyi'));
-    const perSword = fmtBondStat(30 * tyMult);
+    const perSword = fmtBondStat(15 * tyMult);
     const perAcc = fmtRate(1 * tyMult);
     const perYiji = fmtBondStat(1 * tyMult);
+    const stackPerCast = lv >= 35 ? 3 : 1;
     const rows = `
       <div class="skill-card-row">类型：<b>${s.type}</b></div>
       <div class="skill-card-intro">青城派伏魔剑阵化繁为简而成的一路剑法，剑出七星连环，后劲绵长。</div>
       <div class="skill-card-row">每一重提升：剑法+${perSword}、命中率+${perAcc}%、一击制敌+${perYiji}</div>
       <div class="skill-card-row">伤害次数：<b>${st.hits}</b>　伤害倍率：<b>${st.multiplier}</b></div>
       <div class="skill-card-row">当前加成：剑法 <b>+${fmtBondStat(getTaiyiSwordBonus(lv))}</b>　命中率 <b>+${fmtRate(getTaiyiAccuracyBonus(lv) * 100)}%</b>　一击制敌 <b>+${fmtBondStat(getTaiyiYijiBonus(lv))}</b></div>
-      ${lv >= 10 ? `<div class="skill-card-row">【太乙】：上限 <b>${TAIYI_MAX_LAYERS}</b> 层，每层命中率 <b>+${Math.round(TAIYI_STACK_ACC * 100)}%</b>、闪避率 <b>+${Math.round(TAIYI_STACK_EVA * 100)}%</b></div>` : ''}
-      ${lv >= 25 ? `<div class="skill-card-row">【太乙剑气】：消耗全部【太乙】后，下次剑法命中额外造成消耗层数次 0.1 倍率剑法伤害</div>` : ''}
-      ${lv >= 35 ? `<div class="skill-card-row">【遁影】：获得【太乙】时附加，下次受击闪避率 <b>+100%</b></div>` : ''}`;
+      <div class="skill-card-row">【太乙】：每次施展叠加 <b>${stackPerCast}</b> 层（上限 <b>${TAIYI_MAX_LAYERS}</b> 层），每层命中率 <b>+${Math.round(TAIYI_STACK_ACC * 100)}%</b>、闪避率 <b>+${Math.round(TAIYI_STACK_EVA * 100)}%</b></div>
+      ${lv >= 10 ? `<div class="skill-card-row">太乙伏魔剑伤害额外提升：<b>命中率 / 10%</b>（当前 <b>+${fmtRate(getAccuracyRate() * 10)}%</b>）</div>` : ''}
+      ${lv >= 25 ? `<div class="skill-card-row">全数命中时：闪避率 <b>+100%</b>，持续至敌人下次攻击结束</div>` : ''}
+      ${lv >= 70 ? `<div class="skill-card-row">【太乙剑气】：【太乙】满 ${TAIYI_MAX_LAYERS} 层后施展太乙伏魔剑获得，每次造成剑法伤害额外附加 <b>${Math.floor(lv / 10)}</b> 段 <b>剑法 + 内力/20</b> 点伤害</div>` : ''}`;
     return { rows, unlockHtml: renderUnlockList(TAIYI_UNLOCKS, lv) };
+  },
+
+  shanjun: (s, lv) => {
+    const st = getShanjunStats(lv);
+    const sjMult = getPerLayerMult(getMartialSkillById('shanjun'));
+    const perBlade = fmtBondStat(20 * sjMult);
+    const perEva = fmtRate(0.6 * sjMult);
+    const perAcc = fmtRate(0.6 * sjMult);
+    const perYiji = fmtBondStat(0.5 * sjMult);
+    const perXushi = fmtBondStat(0.5 * sjMult);
+    const yjLv = typeof getYinjianLevel === 'function' ? getYinjianLevel() : 0;
+    const stackPct = yjLv >= 35 ? 7 : 5;
+    const rows = `
+      <div class="skill-card-row">类型：<b>${s.type}</b></div>
+      <div class="skill-card-intro">刀出如虎啸月明，凶威内敛而锋芒暴烈，越战越盛。</div>
+      <div class="skill-card-row">每一重提升：刀法+${perBlade}、闪避率+${perEva}%、命中率+${perAcc}%、一击制敌+${perYiji}、虚实莫测+${perXushi}</div>
+      <div class="skill-card-row">伤害次数：<b>${st.hits}</b>　伤害倍率：<b>${st.multiplier}</b></div>
+      <div class="skill-card-row">当前加成：刀法 <b>+${fmtBondStat(getShanjunBladeBonus(lv))}</b>　命中率 <b>+${fmtRate(getShanjunAccuracyBonus(lv) * 100)}%</b>　闪避率 <b>+${fmtRate(getShanjunEvasionBonus(lv) * 100)}%</b>　一击制敌 <b>+${fmtBondStat(getShanjunYijiBonus(lv))}</b>　虚实莫测 <b>+${fmtBondStat(getShanjunXushiBonus(lv))}</b></div>
+      <div class="skill-card-row">【山君】：施展本招式触发一击制敌时叠加 <b>${lv >= 50 ? '1（首次×3）' : '1'}</b> 层（上限 <b>${SHANJUN_MAX_LAYERS}</b> 层），每层提升本招式 <b>${stackPct}%</b> 伤害；满 ${SHANJUN_MAX_LAYERS} 层后一击制敌 <b>+70</b></div>`;
+    return { rows, unlockHtml: renderUnlockList(SHANJUN_UNLOCKS, lv) };
   },
 
   feishipo: (s, lv) => {
@@ -169,14 +191,34 @@ const SKILL_CARD_BUILDERS = {
     const perRate = YUXU_RATE_PER_LEVEL * yxMult;
     const perXiejin = fmtBondStat(1 * yxMult);
     const perMian = fmtBondStat(1 * yxMult);
+    const shieldAmt = getYuxuShieldAmount(getTotalNeiLi(), lv);
+    const recoilAmt = getYuxuRecoilAmount(getTotalNeiLi(), lv);
+    const drAmt = getTotalNeiLi() * getTotalRoot() / 500;
     const rows = `
       <div class="skill-card-row">类型：<b>${s.type}</b></div>
       <div class="skill-card-intro">青城镇派内功心法，气清如玉虚云表，守御如山岳难撼。</div>
       <div class="skill-card-row">每一重提升：体魄 <b>+${perCon}</b>、内力增速 <b>+${rowRate(perRate)}/分钟</b>、卸劲归元 <b>+${perXiejin}</b>、延绵不绝 <b>+${perMian}</b></div>
       <div class="skill-card-row">当前内力增速：<b>${rowRate(getYuxuRatePerMin(lv))}/分钟</b>　体魄加成：<b>+${fmtBondStat(getYuxuConBonus(lv))}</b></div>
       <div class="skill-card-row">当前加成：卸劲归元 <b>+${fmtBondStat(getYuxuXiejinBonus(lv))}</b>　延绵不绝 <b>+${fmtBondStat(getYuxuMianmianBonus(lv))}</b></div>
-      ${lv >= 10 ? `<div class="skill-card-row">【先天罡气】：开场生成 <b>${fmtNum(Math.round(getYuxuShieldAmount(getTotalNeiLi(), lv)))}</b> 点护盾</div>` : ''}`;
+      ${lv >= 10 ? `<div class="skill-card-row">【先天罡气】：开场护盾 <b>${fmtNum(Math.round(shieldAmt))}</b> 点，护盾存在时减伤 <b>+${fmtNum(Math.round(drAmt))}</b></div>` : ''}
+      ${lv >= 30 ? `<div class="skill-card-row">反震伤害：<b>${fmtNum(Math.round(recoilAmt))}</b> 点（会被敌人内力抵扣，无视其他减伤）</div>` : ''}`;
     return { rows, unlockHtml: renderUnlockList(YUXU_UNLOCKS, lv) };
+  },
+
+  yinjian: (s, lv) => {
+    const rowRate = (v) => (v >= 0.1 ? fmtRate(v) : v.toFixed(4).replace(/0+$/, '').replace(/\.$/, ''));
+    const yjMult = getPerLayerMult(getMartialSkillById('yinjian'));
+    const perCon = fmtBondStat(20 * yjMult);
+    const perRate = YINJIAN_RATE_PER_LEVEL * yjMult;
+    const perMian = fmtBondStat(1 * yjMult);
+    const perYiji = fmtBondStat(0.5 * yjMult);
+    const rows = `
+      <div class="skill-card-row">类型：<b>${s.type}</b></div>
+      <div class="skill-card-intro">汲溪涧清流之意入内息，吐纳沉浑绵长，最善助长刀势。</div>
+      <div class="skill-card-row">每一重提升：体魄 <b>+${perCon}</b>、内力增速 <b>+${rowRate(perRate)}/分钟</b>、延绵不绝 <b>+${perMian}</b>、一击制敌 <b>+${perYiji}</b></div>
+      <div class="skill-card-row">当前内力增速：<b>${rowRate(getYinjianRatePerMin(lv))}/分钟</b>　体魄加成：<b>+${fmtBondStat(getYinjianConBonus(lv))}</b></div>
+      <div class="skill-card-row">当前加成：延绵不绝 <b>+${fmtBondStat(getYinjianMianmianBonus(lv))}</b>　一击制敌 <b>+${fmtBondStat(getYinjianYijiBonus(lv))}</b>${getYinjianNeiLiBonus(lv) > 0 ? `　内力 <b>+${fmtBondStat(getYinjianNeiLiBonus(lv))}</b>` : ''}</div>`;
+    return { rows, unlockHtml: renderUnlockList(YINJIAN_UNLOCKS, lv) };
   },
 
   qingyuan: (s, lv) => {
@@ -205,8 +247,25 @@ const SKILL_CARD_BUILDERS = {
       <div class="skill-card-row">类型：<b>${s.type}</b></div>
       <div class="skill-card-intro">青城派独门轻功，步履踏风而起，身形如飘然乘云，令人捉摸不定。</div>
       <div class="skill-card-row">每一重提升：行动速度 +${fmtRate(perSpd)}、命中率 +${fmtRate(perAcc * 100)}%、闪避率 +${fmtRate(perEva * 100)}%、虚实莫测 +${fmtBondStat(perXushi)}</div>
-      <div class="skill-card-row">当前加成：行动速度 <b>+${fmtRate(getLingxuSpeedBonus(lv))}</b>　命中率 <b>+${fmtRate(getLingxuAccuracyBonus(lv) * 100)}%</b>　闪避率 <b>+${fmtRate(getLingxuEvasionBonus(lv) * 100)}%</b>　虚实莫测 <b>+${fmtBondStat(getLingxuXushiBonus(lv))}</b></div>`;
+      <div class="skill-card-row">当前加成：行动速度 <b>+${fmtRate(getLingxuSpeedBonus(lv))}</b>　命中率 <b>+${fmtRate(getLingxuAccuracyBonus(lv) * 100)}%</b>　闪避率 <b>+${fmtRate(getLingxuEvasionBonus(lv) * 100)}%</b>　虚实莫测 <b>+${fmtBondStat(getLingxuXushiBonus(lv))}</b></div>
+      ${lv >= 30 ? `<div class="skill-card-row">【冯虚御风】：闪避成功叠 1 层（上限 ${FENGXU_MAX_LAYERS} 层），每层闪避率 +10%、每秒恢复 1% 最大气血</div>` : ''}
+      ${lv >= 70 ? `<div class="skill-card-row">【凌虚】：必定闪避敌人的第一次攻击（无视攻击段数）${lv >= 100 ? '，破除后每 10 秒重新凝结' : ''}</div>` : ''}`;
     return { rows, unlockHtml: renderUnlockList(LINGXU_UNLOCKS, lv) };
+  },
+
+  xiaozui: (s, lv) => {
+    const xzMult = getPerLayerMult(getMartialSkillById('xiaozui'));
+    const perSpd = 0.09 * xzMult;
+    const perAcc = 0.02 * xzMult;
+    const perEva = 0.02 * xzMult;
+    const perMian = 0.5 * xzMult;
+    const perXushi = 0.5 * xzMult;
+    const rows = `
+      <div class="skill-card-row">类型：<b>${s.type}</b></div>
+      <div class="skill-card-intro">踏九溪而行，步意微醺却灵巧难测，最宜借闪转之势蓄养刀威。</div>
+      <div class="skill-card-row">每一重提升：行动速度 +${fmtRate(perSpd)}、命中率 +${fmtRate(perAcc * 100)}%、闪避率 +${fmtRate(perEva * 100)}%、延绵不绝 +${fmtBondStat(perMian)}、虚实莫测 +${fmtBondStat(perXushi)}</div>
+      <div class="skill-card-row">当前加成：行动速度 <b>+${fmtRate(getXiaozuiSpeedBonus(lv))}</b>　命中率 <b>+${fmtRate(getXiaozuiAccuracyBonus(lv) * 100)}%</b>　闪避率 <b>+${fmtRate(getXiaozuiEvasionBonus(lv) * 100)}%</b>　延绵不绝 <b>+${fmtBondStat(getXiaozuiMianmianBonus(lv))}</b>　虚实莫测 <b>+${fmtBondStat(getXiaozuiXushiBonus(lv))}</b></div>`;
+    return { rows, unlockHtml: renderUnlockList(XIAOZUI_UNLOCKS, lv) };
   }
 };
 

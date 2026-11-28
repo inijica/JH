@@ -82,6 +82,7 @@ const player = {
   bondDaoMiaomiao: 0,
   bondGuXianchan: 0,
   bondLongZhen: 0,
+  bondXieXiaoju: 0,
   companionId: 'xiaPuying',
   bond: { neiLi: 0, levels: { qingyuan: 12, feishipo: 9, tanafa: 9 }, lastCultAt: 0 },
   skills: [],
@@ -258,7 +259,7 @@ function getPaodingBladeBonus() {
   if (lv >= 50) bonus += 25;
   return bonus;
 }
-function getTotalBlade() { return player.blade + getPaodingBladeBonus() + getPaodingDaoBladeBonus(); }
+function getTotalBlade() { return player.blade + getPaodingBladeBonus() + getPaodingDaoBladeBonus() + (typeof getShanjunBladeBonus === 'function' ? getShanjunBladeBonus() : 0); }
 
 /* 庖丁技艺的悟性加成：每 2 级 +1，25/50 级节点 +6/+10。
    庖丁是技艺，不是武功，没有见微知著，因此不乘 getPerLayerMult。 */
@@ -397,10 +398,15 @@ function updateCapitalNpcs() {
   const showPeiReturn = !!storyFlags.arrivedCapital && !!storyFlags.capitalPeiTalkDone &&
     !!storyFlags.tianjieStumbleDone && !!storyFlags.tianjieFengnianlouDone && !storyFlags.capitalPeiReturnDone;
   const showPei = showPeiFirst || showPeiReturn;
+  const showXieXiaoju = !!storyFlags.arrivedCapital && !!storyFlags.capitalPeiReturnDone &&
+    !!storyFlags.qingchengDiziDefeated && !!storyFlags.qingchengShishuDefeated &&
+    !!storyFlags.daoMiaomiaoFought && !storyFlags.xieXiaojuDone;
   const npc = $('npcPeiWenxiuCapital');
   if (npc) npc.style.display = showPei ? '' : 'none';
+  const xieEl = $('npcXieXiaoju');
+  if (xieEl) xieEl.style.display = showXieXiaoju ? '' : 'none';
   const row = $('capitalResidenceNpcs');
-  if (row) row.style.display = showPei ? '' : 'none';
+  if (row) row.style.display = (showPei || showXieXiaoju) ? '' : 'none';
   const farmBtn = $('farmOpenBtn');
   if (farmBtn) farmBtn.style.display = (storyFlags.arrivedCapital && storyFlags.farmUnlocked) ? '' : 'none';
 
@@ -508,6 +514,8 @@ const storyFlags = {
   tianjieFengnianlouDone: false,
   airCujuSwitch: false,
   capitalPeiReturnDone: false,
+  xieXiaojuDone: false,
+  xieXiaojuPreempt: false,
   farewellTiezhu: false,
   farewellShip: false,
   farewellDaifu: false,
@@ -927,6 +935,7 @@ $('dialogOptions').addEventListener('click', (e) => {
   if (opt.action === 'qingchengDiziBattle') { startWestAlleyStoryBattle('qingchengDizi'); return; }
   if (opt.action === 'qingchengZhuanghanBattle') { startWestAlleyStoryBattle('qingchengZhuanghan'); return; }
   if (opt.action === 'daoMiaomiaoBattle') { startWestAlleyStoryBattle('daoMiaomiao'); return; }
+  if (opt.action === 'xieXiaojuPreemptBattle') { startXieXiaojuBattle(true); return; }
   if (opt.action === 'teachMedicine') { startMedicineLesson(); return; }
   if (opt.action === 'teachMartial') { startLiQianyuanLesson(); return; }
   const nextTarget = typeof opt.next === 'function' ? opt.next() : opt.next;
@@ -941,7 +950,9 @@ $('dialogView').addEventListener('click', (e) => {
     waitClickActive = false;
     const node = dialogTree[currentDialogNode] || {};
     if (node.battleOnNext === 'whiteRobe') { startWhiteRobeStoryBattle(); return; }
+    if (node.battleOnNext === 'xieXiaoju') { startXieXiaojuBattle(false); return; }
     if (node.nextOnClick) { showDialogNode(node.nextOnClick); return; }
+    if (typeof node.onEnd === 'function') node.onEnd();
     showDialogNode('end');
   }
 });
@@ -1136,6 +1147,16 @@ if (npcPeiWenxiuCapitalEl) {
     if (storyFlags.tianjieStumbleDone && storyFlags.tianjieFengnianlouDone && !storyFlags.capitalPeiReturnDone) {
       showDialogNode('capitalPeiReturn');
     }
+  });
+}
+
+const npcXieXiaojuEl = $('npcXieXiaoju');
+if (npcXieXiaojuEl) {
+  npcXieXiaojuEl.addEventListener('click', () => {
+    if (!storyFlags.arrivedCapital || !storyFlags.capitalPeiReturnDone ||
+        !storyFlags.qingchengDiziDefeated || !storyFlags.qingchengShishuDefeated ||
+        !storyFlags.daoMiaomiaoFought || storyFlags.xieXiaojuDone) return;
+    showDialogNode('xieXiaojuIntro');
   });
 }
 
@@ -1405,7 +1426,10 @@ const BOND_SKILL_TEACH = {
   lingxu: { name: '凌虚步', type: '轻功', select: '轻功' },
   qiangshen: { name: '泥火锤锻篇', type: '外功', select: '外功' },
   huomai: { name: '活脉养络法', type: '内功', select: '内功' },
-  yuxu: { name: '玉虚功', type: '内功', select: '内功' }
+  yuxu: { name: '玉虚功', type: '内功', select: '内功' },
+  shanjun: { name: '山君啸月', type: '刀法', select: '招式' },
+  xiaozui: { name: '笑醉九溪', type: '轻功', select: '轻功' },
+  yinjian: { name: '饮涧功', type: '内功', select: '内功' }
 };
 
 const BOND_SKILL_STARS = { qingyuan: 2, feishipo: 1, tanafa: 0 };
@@ -1549,6 +1573,10 @@ function getBondNeiLiRatePerMin() {
   const yuxuLv = Math.floor(Number(b.levels.yuxu) || 0);
   if (yuxuLv > 0 && typeof YUXU_RATE_PER_LEVEL === 'number') {
     perMin += (yuxuLv * YUXU_RATE_PER_LEVEL) * luckMult;
+  }
+  const yinjianLv = Math.floor(Number(b.levels.yinjian) || 0);
+  if (yinjianLv > 0 && typeof YINJIAN_RATE_PER_LEVEL === 'number') {
+    perMin += (yinjianLv * YINJIAN_RATE_PER_LEVEL) * luckMult;
   }
   return perMin * (1 + getBondValue() / 500);
 }
@@ -1942,11 +1970,22 @@ function startPeiWenxiuStoryBattle() {
 
 /* battle.js 在敌方行动时调用；返回 true 表示已由剧情战斗接管 */
 function storyBattleEnemyAction(e) {
-  if (battle.storyBattleId !== 'peiWenxiu') return false;
-  if (!e || e.npcId !== 'peiWenxiu') return false;
-  if (e.hp <= 0 || battle.over) return true;
-  peiWenxiuTurn(e);
-  return true;
+  if (!e) return false;
+  if (battle.storyBattleId === 'peiWenxiu' && e.npcId === 'peiWenxiu') {
+    if (e.hp <= 0 || battle.over) return true;
+    peiWenxiuTurn(e);
+    return true;
+  }
+  if (battle.storyBattleId === 'xieXiaoju' && e.npcId === 'xieXiaoju') {
+    if (e.hp <= 0 || battle.over) return true;
+    if (e.xiePigWasteTurn) {
+      e.xiePigWasteTurn = false;
+      addLog('【小偷少女】谢小菊扭头朝天上张望了半天：“咦？飞天的猪在哪儿呢……哇！你居然趁机偷袭！”（浪费一回合）', '');
+      return true;
+    }
+    return false;
+  }
+  return false;
 }
 
 function peiWenxiuTurn(e) {
@@ -2059,13 +2098,29 @@ function peiWenxiuStrike(e, opts) {
   }
 }
 
-/* battle.js 在玩家/同伴的攻击全部落空时调用 */
+/* battle.js 在玩家/同伴攻击后调用 */
 function storyBattleAfterAttack(info) {
-  if (battle.storyBattleId !== 'peiWenxiu' || battle.over) return;
-  if (!info || !info.target || info.target.npcId !== 'peiWenxiu') return;
-  if ((Number(info.target.peiTurnCount) || 0) < 3) return;
-  if (info.hitSegments > 0 || info.missSegments <= 0) return;
-  peiWenxiuCounter(info.attacker);
+  if (battle.over || !info || !info.target) return;
+  if (battle.storyBattleId === 'peiWenxiu' && info.target.npcId === 'peiWenxiu') {
+    if ((Number(info.target.peiTurnCount) || 0) < 3) return;
+    if (info.hitSegments > 0 || info.missSegments <= 0) return;
+    peiWenxiuCounter(info.attacker);
+    return;
+  }
+  if (battle.storyBattleId === 'xieXiaoju' && info.target.npcId === 'xieXiaoju') {
+    if (info.target.hp <= 0 || !info.attacker || info.attacker.hp <= 0) return;
+    const dodgedHits = Math.max(0, Math.floor(Number(info.missSegments) || 0));
+    if (dodgedHits <= 0) return;
+    if (typeof executeEnemyAttackWithSpec === 'function') {
+      executeEnemyAttackWithSpec(info.target, info.attacker, info.target.attack, {
+        hits: dodgedHits,
+        scale: 0.2,
+        isCounter: true,
+        prefix: '【通明·反击】'
+      });
+      if (!battle.over && typeof checkBattleEnd === 'function') checkBattleEnd();
+    }
+  }
 }
 
 function peiWenxiuCounter(attacker) {
@@ -2129,7 +2184,6 @@ function grantWestAlleySkill(skillId) {
       player.trainingSelections[def.select] = def.id;
     }
     addIntel(`你学会了${def.type}【${def.name}】。`, 'good');
-    showToast(`你学会了《${def.name}》`);
   }
   updateAttrUI();
   updateNeiLiDisplays();
@@ -2163,7 +2217,7 @@ function makeWestAlleyNpcEnemy(spec) {
   const neiLi = Number(spec.neiLi) || 0;
 
   const con = (Number(spec.con) || 0) + yuxuLv * 20;
-  const sword = (Number(spec.sword) || 0) + taiyiLv * 30;
+  const sword = (Number(spec.sword) || 0) + taiyiLv * 15;
   const fist = Number(spec.fist) || 0;
   const blade = Number(spec.blade) || 0;
   const changbing = Number(spec.changbing) || 0;
@@ -2176,7 +2230,7 @@ function makeWestAlleyNpcEnemy(spec) {
   const accuracy = (Number(spec.accuracy) || 0)
     + taiyiLv * 0.01 + lingxuLv * 0.03 + (yuxuLv >= 100 ? 1 : 0);
   const evasion = (Number(spec.evasion) || 0)
-    + lingxuLv * 0.025 + (lingxuLv >= 10 ? 0.1 : 0) + (lingxuLv >= 30 ? 0.3 : 0) + (yuxuLv >= 100 ? 1 : 0);
+    + lingxuLv * 0.025 + (lingxuLv >= 10 ? 0.15 : 0) + (lingxuLv >= 30 ? 0.35 : 0) + (yuxuLv >= 100 ? 1 : 0);
 
   const yijiPoints = maxMartial / 10 + taiyiLv + (taiyiLv >= 10 ? 10 : 0) + (taiyiLv >= 35 ? 20 : 0);
   const xushiPoints = comp * 0.5 + lingxuLv + (lingxuLv >= 10 ? 10 : 0) + (lingxuLv >= 30 ? 30 : 0);
@@ -2214,18 +2268,18 @@ function makeWestAlleyNpcEnemy(spec) {
     mianmianPoints,
     xiejinPoints,
     taiyiLevel: taiyiLv,
-    taiyiLayers: taiyiLv >= 100 ? TAIYI_MAX_LAYERS : 0,
-    taiyiEvaBuff: taiyiLv >= 100,
-    taiyiJianqiBuff: 0,
+    taiyiLayers: 0,
+    taiyiEvaBuff: false,
+    taiyiJianqiBuff: false,
     lingxuLevel: lingxuLv,
-    lingxuFirstDodge: lingxuLv >= 10,
+    lingxuFirstDodge: lingxuLv >= 70,
     lingxuRegenNextAt: 0,
-    fengxuLayers: lingxuLv >= 100 ? 3 : 0,
+    fengxuLayers: 0,
     yuxuLevel: yuxuLv,
     yuxuShield: yuxuShieldAmt,
     yuxuMaxShield: yuxuShieldAmt,
-    damageDealtMult: yuxuLv >= 100 ? 1.5 : 1,
-    damageTakenMult: yuxuLv >= 100 ? 0.7 : 1,
+    damageDealtMult: yuxuLv >= 100 ? 1.3 : 1,
+    damageTakenMult: yuxuLv >= 100 ? 0.8 : 1,
     zhuXieBiYi: !!spec.zhuXieBiYi,
     lastZhuXieAt: 0,
     attack: { name: '太乙伏魔剑', multiplier: taiyiSt.multiplier, hits: taiyiSt.hits, stat: 'sword' },
@@ -2317,6 +2371,118 @@ function startWestAlleyStoryBattle(kind) {
   startBattleEngine();
 }
 
+/* ================= 京城住处 · 谢小菊战 ================= */
+function makeXieXiaojuEnemy() {
+  const shanjunLv = 15;
+  const xiaozuiLv = 15;
+  const yinjianLv = 15;
+
+  const root = 135 + 10; // 饮涧功 10 重额外 +10 根骨 -> 145
+  const comp = 150;
+  const luck = 100;
+  const con = 750 + yinjianLv * 20; // 750 + 300 = 1050
+  const neiLi = 2500 + 500; // 饮涧功 10 重额外 +500 内力 -> 3000
+  const hpRegen = 150; // 饮涧功 10 重每秒气血恢复 +150
+
+  const blade = 150 + shanjunLv * 20; // 150 + 300 = 450
+  const fist = 50;
+  const sword = 50;
+  const changbing = 50;
+  const qimen = 50;
+  const hidden = 50;
+  const maxMartial = Math.max(fist, blade, sword, changbing, qimen, hidden);
+
+  const speed = 0.25 + xiaozuiLv * 0.09 + 0.25; // 1.85
+  const accuracy = 0.9 + shanjunLv * 0.006 + xiaozuiLv * 0.02; // 1.29
+  const evasion = 0.1 + shanjunLv * 0.006 + xiaozuiLv * 0.02; // 0.49
+
+  const yijiPoints = maxMartial / 10 + shanjunLv * 0.5 + 5 + yinjianLv * 0.5; // 45 + 12.5 + 7.5 = 65
+  const xushiPoints = comp * 0.5 + shanjunLv * 0.5 + 5 + xiaozuiLv * 0.5 + 10; // 75 + 12.5 + 17.5 = 105
+  const mianmianPoints = root * 0.5 + xiaozuiLv * 0.5 + 10 + yinjianLv * 1; // 72.5 + 17.5 + 15 = 105
+  const shenningPoints = luck * 0.5; // 50
+  const xiejinPoints = neiLi / 100; // 30
+
+  const shanjunSt = typeof getShanjunStats === 'function' ? getShanjunStats(shanjunLv) : { hits: 3, multiplier: 0.65 };
+  const maxHp = Math.round(80 + con * 20);
+
+  return {
+    name: '谢小菊',
+    npcId: 'xieXiaoju',
+    hp: maxHp,
+    maxHp,
+    hpRegen,
+    atk: 0,
+    speed,
+    con,
+    neiLi,
+    fist,
+    blade,
+    sword,
+    changbing,
+    qimen,
+    hidden,
+    medicine: 200,
+    poison: 0,
+    accuracy,
+    evasion,
+    root,
+    comp,
+    luck,
+    yijiPoints,
+    xushiPoints,
+    mianmianPoints,
+    shenningPoints,
+    xiejinPoints,
+    shanjunLevel: shanjunLv,
+    shanjunLayers: 0,
+    shanjunFirstCastUsed: false,
+    shanjunFirstGainUsed: false,
+    xiaozuiLevel: xiaozuiLv,
+    yinjianLevel: yinjianLv,
+    xiePigWasteTurn: false,
+    attack: { name: '山君啸月', multiplier: shanjunSt.multiplier, hits: shanjunSt.hits, stat: 'blade' },
+    skills: [
+      `山君啸月（${levelToChinese(shanjunLv)}重）`,
+      `笑醉九溪（${levelToChinese(xiaozuiLv)}重）`,
+      `饮涧功（${levelToChinese(yinjianLv)}重）`,
+      '通明'
+    ],
+    memory: {},
+    confused: false,
+    isSpar: true
+  };
+}
+
+function startXieXiaojuBattle(preempt) {
+  if (battleActive()) {
+    showToast('正在战斗中，先分出胜负吧');
+    return;
+  }
+  const enemy = makeXieXiaojuEnemy();
+  enemy.xiePigWasteTurn = !!preempt;
+  storyFlags.xieXiaojuPreempt = !!preempt;
+
+  prepareStoryBattle();
+  battle.enemies = sealFighters('enemy', [enemy]);
+  battle.allies = buildAllyTeam(null, false);
+  battle.storyBattleId = 'xieXiaoju';
+  battle.whiteRobe = null;
+  if (typeof initBattleEvents === 'function') initBattleEvents('');
+  initBattleStrategy();
+  const forfeitBtn = $('battleForfeitBtn');
+  if (forfeitBtn) forfeitBtn.textContent = '放 弃 战 斗';
+  const pauseBtn = $('battlePauseBtn');
+  if (pauseBtn) pauseBtn.textContent = '暂 停 战 斗';
+  addLog(preempt ? '【先手必胜】你猛然发难，谢小菊还在朝身后张望！' : '【谢小菊】“可恶，那我就不客气了！”', '');
+  renderBattleStructure();
+  updateBattleUI();
+  mainView = 'village';
+  renderMainTab();
+  switchTab('battle');
+  battleRunning = true;
+  startBattleEngine();
+}
+
 let storyBattleEndTimer = null;
 
 function clearStoryBattleEndTimer() {
@@ -2381,7 +2547,15 @@ function completeStoryBattleEnd(id, result) {
       updateCapitalNpcs();
       showDialogNode('laoShishuLoseFirst');
     } else {
+      updateCapitalNpcs();
       showDialogNode('laoShishuLoseRepeat');
+    }
+  } else if (id === 'xieXiaoju') {
+    if (result === 'win') {
+      showDialogNode('xieXiaojuWin');
+    } else {
+      showDialogNode('end');
+      showToast('你输啦，回去再练练吧~');
     }
   } else if (whiteRobeWin) {
     showDialogNode('baiYiVictory');
@@ -2396,9 +2570,9 @@ function completeStoryBattleEnd(id, result) {
 function handleStoryBattleEnd(result) {
   const id = battle.storyBattleId;
   if (!id) return;
-  if (id === 'peiWenxiu' && result === 'lose') {
+  if ((id === 'peiWenxiu' && result === 'lose') || (id === 'xieXiaoju' && result === 'win')) {
     if (storyBattleEndTimer) return;
-    addLog('2 秒后将自动返回剧情界面……', '');
+    addLog(id === 'xieXiaoju' ? '2 秒后将进入剧情……' : '2 秒后将自动返回剧情界面……', '');
     updateBattleUI();
     storyBattleEndTimer = setTimeout(() => {
       storyBattleEndTimer = null;
@@ -2415,7 +2589,8 @@ function getBondExtraMartialStats() {
   const b = ensureBondChar();
   const extra = {
     fist: 0, sword: 0, blade: 0, changbing: 0, qimen: 0, hidden: 0,
-    neili: 0, con: 0, root: 0, comp: 0, luck: 0, speed: 0, accuracy: 0, evasion: 0, conMult: 1
+    neili: 0, con: 0, root: 0, comp: 0, luck: 0, speed: 0, accuracy: 0, evasion: 0, conMult: 1,
+    hpRegen: 0, yijiPoints: 0, xushiPoints: 0, mianmianPoints: 0, shenningPoints: 0, xiejinPoints: 0
   };
   const mine = Array.isArray(player.skills) ? player.skills : [];
 
@@ -2445,14 +2620,16 @@ function getBondExtraMartialStats() {
       return;
     }
     if (id === 'taiyi') {
-      extra.sword += lv * 30;
+      extra.sword += lv * 15;
       extra.accuracy += lv * 0.01;
+      extra.yijiPoints += lv + (lv >= 10 ? 10 : 0) + (lv >= 35 ? 20 : 0);
       return;
     }
     if (id === 'lingxu') {
       extra.speed += lv * 0.07 + (lv >= 10 ? 0.3 : 0) + (lv >= 30 ? 1 : 0);
       extra.accuracy += lv * 0.03;
-      extra.evasion += lv * 0.025 + (lv >= 10 ? 0.1 : 0) + (lv >= 30 ? 0.3 : 0);
+      extra.evasion += lv * 0.025 + (lv >= 10 ? 0.15 : 0) + (lv >= 30 ? 0.35 : 0);
+      extra.xushiPoints += lv + (lv >= 10 ? 10 : 0) + (lv >= 30 ? 30 : 0);
       return;
     }
     if (id === 'qiangshen') {
@@ -2467,7 +2644,36 @@ function getBondExtraMartialStats() {
     }
     if (id === 'yuxu') {
       extra.con += lv * 20;
+      extra.xiejinPoints += lv;
+      extra.mianmianPoints += lv;
       if (lv >= 100) { extra.accuracy += 1; extra.evasion += 1; }
+      return;
+    }
+    if (id === 'shanjun') {
+      extra.blade += lv * 20;
+      extra.accuracy += lv * 0.006;
+      extra.evasion += lv * 0.006 + (lv >= 20 ? 0.20 : 0) + (lv >= 50 ? 0.30 : 0);
+      extra.yijiPoints += lv * 0.5 + (lv >= 10 ? 5 : 0) + (lv >= 30 ? 20 : 0);
+      extra.xushiPoints += lv * 0.5 + (lv >= 10 ? 5 : 0);
+      if (lv >= 50) extra.mianmianPoints += 20;
+      return;
+    }
+    if (id === 'xiaozui') {
+      extra.speed += lv * 0.09 + (lv >= 10 ? 0.25 : 0) + (lv >= 25 ? 0.75 : 0) + (lv >= 55 ? 0.75 : 0);
+      extra.accuracy += lv * 0.02;
+      extra.evasion += lv * 0.02 + (lv >= 55 ? 0.55 : 0);
+      extra.mianmianPoints += lv * 0.5 + (lv >= 10 ? 10 : 0);
+      extra.xushiPoints += lv * 0.5 + (lv >= 10 ? 10 : 0) + (lv >= 55 ? 10 : 0);
+      extra.yijiPoints += (lv >= 25 ? 20 : 0) + (lv >= 55 ? 10 : 0);
+      return;
+    }
+    if (id === 'yinjian') {
+      extra.con += lv * 20;
+      if (lv >= 10) { extra.neili += 500; extra.hpRegen += 150; extra.root += 10; }
+      if (lv >= 20) { extra.shenningPoints += 15; extra.accuracy += 0.20; extra.evasion += 0.20; }
+      extra.mianmianPoints += lv;
+      extra.yijiPoints += lv * 0.5 + (lv >= 35 ? 20 : 0);
+      if (lv >= 50) { extra.neili += 3000; extra.con += 350; extra.hpRegen += 350; extra.root += 20; }
       return;
     }
 
@@ -3252,6 +3458,7 @@ function loadGame() {
     if (!Number.isFinite(Number(player.bondDaoMiaomiao)) || Number(player.bondDaoMiaomiao) < 0) player.bondDaoMiaomiao = 0;
     if (!Number.isFinite(Number(player.bondGuXianchan)) || Number(player.bondGuXianchan) < 0) player.bondGuXianchan = 0;
     if (!Number.isFinite(Number(player.bondLongZhen)) || Number(player.bondLongZhen) < 0) player.bondLongZhen = 0;
+    if (!Number.isFinite(Number(player.bondXieXiaoju)) || Number(player.bondXieXiaoju) < 0) player.bondXieXiaoju = 0;
     if (typeof player.companionId !== 'string' || !player.companionId) player.companionId = BOND_SPAR_ID;
     if (typeof player.hidden !== 'number' || !Number.isFinite(player.hidden)) player.hidden = 0;
     if (typeof player.changbing !== 'number' || !Number.isFinite(player.changbing)) player.changbing = 0;
@@ -3475,6 +3682,8 @@ function resetGame() {
     storyFlags.tianjieFengnianlouDone = false;
     storyFlags.airCujuSwitch = false;
     storyFlags.capitalPeiReturnDone = false;
+    storyFlags.xieXiaojuDone = false;
+    storyFlags.xieXiaojuPreempt = false;
     storyFlags.farewellTiezhu = false;
     storyFlags.farewellShip = false;
     storyFlags.farewellDaifu = false;
@@ -3492,6 +3701,7 @@ function resetGame() {
     player.bondDaoMiaomiao = 0;
     player.bondGuXianchan = 0;
     player.bondLongZhen = 0;
+    player.bondXieXiaoju = 0;
     player.companionId = BOND_SPAR_ID;
     player.fist = 0;
     player.blade = 0;
@@ -4034,6 +4244,8 @@ $('startBtn').addEventListener('click', () => {
   storyFlags.tianjieFengnianlouDone = false;
   storyFlags.airCujuSwitch = false;
   storyFlags.capitalPeiReturnDone = false;
+  storyFlags.xieXiaojuDone = false;
+  storyFlags.xieXiaojuPreempt = false;
   storyFlags.farewellTiezhu = false;
   storyFlags.farewellShip = false;
   storyFlags.farewellDaifu = false;
@@ -4091,6 +4303,7 @@ $('startBtn').addEventListener('click', () => {
   player.bondDaoMiaomiao = 0;
   player.bondGuXianchan = 0;
   player.bondLongZhen = 0;
+  player.bondXieXiaoju = 0;
   player.companionId = BOND_SPAR_ID;
   player.bond = { neiLi: 0, levels: { qingyuan: 9, feishipo: 7, tanafa: 7 }, lastCultAt: Date.now(), lastGrowthAt: Date.now() };
   player.strategy = defaultStrategy();
