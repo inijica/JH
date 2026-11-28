@@ -1058,9 +1058,17 @@ ${storyFlags.farewellDaifuJinzhen ? '（定力 +1，医术 +20，学会了特技
     speaker: '青城弟子',
     text: () => `“可恶！有本事你别跑！我去叫我师叔来！”
 他狼狈地逃走，你原本打算追上去再揍他一顿，却见他身上掉下来一本秘籍，你捡起来一瞧，竟是《太乙伏魔剑》。
-回过神来时，已经不见那人身影。
-（提示：你学会了《太乙伏魔剑》）`,
-    options: []
+回过神来时，已经不见那人身影。`,
+    options: [],
+    onEnd: () => {
+      if (!storyFlags.qingchengDiziDefeated) {
+        storyFlags.qingchengDiziDefeated = true;
+        grantWestAlleySkill('taiyi');
+        updateCapitalNpcs();
+        saveGame();
+        showToast('你学会了《太乙伏魔剑》');
+      }
+    }
   },
   qingchengDiziLose: {
     speaker: '青城弟子',
@@ -1095,75 +1103,129 @@ ${storyFlags.farewellDaifuJinzhen ? '（定力 +1，医术 +20，学会了特技
   },
   shishuWin: {
     speaker: '青城壮汉',
-    text: () => `“我擦！这么能打？！......等等，别打了别打了，我错了！我认输！”
-你把魁梧壮汉按在地上，正准备再给他来上几拳，他却是干脆利落地求起饶来。`,
+    text: () => `“我擦！这么能打？！”
+壮汉被你打得连连后退，毫无招架之力，只得弃剑投降。
+“别打了，别打了，我错了！”
+正所谓好汉不吃眼前亏，他一个滑跪跪在你的身前，连连求饶。`,
     options: [
-      { label: '继续揍他', next: 'shishuWinHit', onSelect: () => completeShishuStage(false) },
-      { label: '放他一马', next: 'shishuWinSpare', onSelect: () => completeShishuStage(true) }
+      { label: '继续揍他', next: 'shishuWinHit' },
+      { label: '放他一马', next: 'shishuWinSpare' }
     ]
   },
   shishuWinHit: {
     speaker: '旁 白',
-    text: () => `你毫不客气地又给了他几记老拳，揍得他鼻青脸肿、抱头鼠窜而去。
-临走前他手忙脚乱地掉下一卷步法秘籍，你拾起来翻看，原来是青城绝学《凌虚步》。
-（提示：你学会了《凌虚步》）`,
-    options: []
+    text: () => `“诶？！”
+他不可置信地看着你，紧接着又挨了一顿胖揍。
+“靠，有本事你别跑！我去叫我师叔来给我讨回公道！”
+一番惨无人道的欺凌过后，他鼻青脸肿地放下狠话，逃走了。
+......
+壮汉似乎也没有察觉到自己身上掉下了一本秘籍......
+你捡起来一瞧，上面写着《凌虚步》。`,
+    options: [],
+    onEnd: () => {
+      if (!storyFlags.qingchengShishuDefeated) {
+        completeShishuStage(false);
+        showToast('你学会了凌虚步');
+      }
+    }
   },
   shishuWinSpare: {
     speaker: '旁 白',
-    text: () => `你松开手，摆了摆袖子示意他赶紧滚蛋。
-壮汉如蒙大赦，连声道谢之余，竟从怀里摸出一卷步法秘籍塞到你手中，说权当赔罪，随即一溜烟没了影。
-你定睛一瞧，正是青城身法《凌虚步》。
-（提示：你学会了《凌虚步》）
-（道渺渺好感 +20）`,
-    options: []
+    text: () => `“多谢少侠！多谢少侠！”
+他感激涕零地对你拜了几拜，起身跑走了。
+就在你渐渐看不见他的身影时，远处却忽然传来了他的声音。
+“哈哈哈哈！有本事你别跑！我去叫我师叔来给我讨回公道！”
+......
+壮汉似乎也没有察觉到自己身上掉下了一本秘籍......
+你捡起来一瞧，上面写着《凌虚步》。`,
+    options: [],
+    onEnd: () => {
+      if (!storyFlags.qingchengShishuDefeated) {
+        completeShishuStage(true);
+        showToastSequence(['道渺渺羁绊+20', '你学会了凌虚步']);
+      }
+    }
   },
   shishuLose: {
     speaker: '青城壮汉',
-    text: () => `“哼！知道青城山的厉害了吧！下回再敢欺负我师侄，见你一次揍你一次！”`,
+    text: () => `“臭小鬼，现在知道一山还比一山高了吧！滚回去再练练吧！别天天仗着武力欺负人！”`,
     options: []
   },
 
   laoShishuIntro: {
     speaker: '道 渺 渺',
-    text: () => `先前那壮汉灰溜溜离开后，巷口却又静静立了一名清癯道人，须发微白，气韵如渊。
-${storyFlags.shishuSpared ? '“贫道道渺渺。方才听闻门下顽徒对你有所冒犯，承蒙小友手下留情，未曾下狠手。”' : '“贫道道渺渺。门下小辈学艺不精、骄纵失礼，让小友见笑了。”'}
-他负手望了你片刻，眸中忽起一丝兴味：
-“小友竟已通晓《太乙伏魔剑》与《凌虚步》之理，倒与我青城颇有几分缘法。可愿接贫道几招，让我瞧瞧你的火候？”`,
-    options: [
-      { label: '请老师叔赐教！', action: 'daoMiaomiaoBattle' },
-      { label: '改日再来', action: 'leave' }
-    ]
+    text: () => `“.......”
+出乎你意料，站在你面前的并非是预想中老气横秋的长者，而是看起来只到你腰间高的小女孩。
+她穿着明显过分宽大的道袍，袍子的下摆和袖口都拖曳在地上........不对？！
+你察觉到非常违和的情况，不禁眉头一挑。
+下摆和袖口......看似拖曳在地上，实则微微鼓起，与地面有着较为明显的空隙。
+这已经不是一句内功深厚就能解释的了。
+女孩缓缓抬起头，那张脸上面无表情，却又能叫人看出几分慵懒。
+她就这么仰望着你，从口中淡淡吐出一个字。
+“打。”`,
+    options: [],
+    battleOnNext: 'daoMiaomiao'
   },
   laoShishuRematch: {
     speaker: '道 渺 渺',
-    text: () => `道渺渺正于巷畔闭目养神，见你走近，微微笑道：
-“小友修行如何了？可要再与贫道过上几招？”`,
+    text: () => `道渺渺仍静静立在巷口，宽大的道袍下摆悬于地面之上，微微鼓起。
+她懒洋洋地抬眼看了你一眼，淡淡道：
+“还打么。”`,
     options: [
-      { label: '再请赐教！', action: 'daoMiaomiaoBattle' },
+      { label: '请老师叔赐教！', action: 'daoMiaomiaoBattle' },
       { label: '离开', action: 'leave' }
     ]
   },
   laoShishuWin: {
     speaker: '道 渺 渺',
-    text: () => `道渺渺收剑而立，长笑一声，眼中满是赞赏：
-“好！好一个后生可畏！贫道多年未曾如此痛快地与人交手了！”
-${storyFlags.yuxuFirstGranted ? '他自袖中取出一册青玉装帧的道经递给你：“既能破我青城剑步，这门青城至高内功《玉虚功》，合该赠予小友参详。”\n（提示：你学会了《玉虚功》）' : '“小友进境神速，假以时日必成武林大器。”'}`,
+    text: () => `“.....”
+她微微一笑。
+“不错。”
+你能感觉到她并没有使出全力，恐怕她真正的实力甚至远在裴文秀之上。
+女孩转身向来处走去，随手抛给你一本秘籍。
+“送你。”
+你接住秘籍，定睛一看——是《玉虚功》。`,
+    options: [],
+    onEnd: () => {
+      if (!storyFlags.yuxuObtained) {
+        storyFlags.yuxuObtained = true;
+        grantWestAlleySkill('yuxu');
+        updateCapitalNpcs();
+        saveGame();
+        showToast('你学会了《玉虚功》');
+      }
+    }
+  },
+  laoShishuWinRepeat: {
+    speaker: '道 渺 渺',
+    text: () => `“.....”
+她微微一笑。
+“不错。”`,
     options: []
   },
   laoShishuLoseFirst: {
     speaker: '道 渺 渺',
-    text: () => `道渺渺虚按一掌，敛去周身清气，将你缓缓扶起。
-“小友根基已稳，剑步亦颇具灵性，只是内息流转尚欠火候，难破我青城诸邪辟易之境。”
-他沉吟片刻，竟自袖中取出一册道经递到你手中：
-“难得遇见你这般可造之材，这门《玉虚功》便赠与你。好好打磨内息，来日再与贫道一较高下。”
-（提示：你学会了《玉虚功》）`,
-    options: []
+    text: () => `“........”
+她摇了摇头，但随即又点着嘴唇，轻轻点头。
+“尚可。”
+女孩转身向来处走去，随手抛给你一本秘籍。
+“送你。”
+你接住秘籍，定睛一看——是《玉虚功》。`,
+    options: [],
+    onEnd: () => {
+      if (!storyFlags.yuxuObtained) {
+        storyFlags.yuxuObtained = true;
+        grantWestAlleySkill('yuxu');
+        updateCapitalNpcs();
+        saveGame();
+        showToast('你学会了《玉虚功》');
+      }
+    }
   },
   laoShishuLoseRepeat: {
     speaker: '道 渺 渺',
-    text: () => `道渺渺收手而立，温和笑道：
-“内力之道贵在积蓄，切莫操之过急。回去再多加参悟《玉虚功》，贫道随时在此候教。”`,
+    text: () => `“........”
+她轻轻摇了摇头。`,
     options: []
   },
 

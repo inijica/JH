@@ -514,13 +514,8 @@ function resolveAttackYiji(attacker, defender, opts) {
   const defPts = fighterYijiPoints(defender);
   const rate = Math.min(1, Math.max(0, atkPts - defPts / 2) * 0.01);
   if (rate <= 0 || Math.random() >= rate) return { triggered: false, mult: 1 };
-  let mult = getYijiBonusMult(atkPts);
-  let halvedByZhuxie = false;
-  if (defender.zhuXieBiYi) {
-    mult = 1 + (mult - 1) * 0.5;
-    halvedByZhuxie = true;
-  }
-  return { triggered: true, mult, halvedByZhuxie };
+  const mult = getYijiBonusMult(atkPts);
+  return { triggered: true, mult, zhuxieDamageHalf: !!defender.zhuXieBiYi };
 }
 
 function resolveAttackXiejin(defender, attacker) {
@@ -598,7 +593,11 @@ function consumeLingxuFirstDodge(target, attacker, hitsCount) {
   }
   if (target.taiyiEvaBuff) target.taiyiEvaBuff = false;
   const who = target.isPlayer ? '你' : target.name;
-  addLog(`【凌虚】${who}身形宛若乘虚御风，将${attacker.isPlayer ? '你' : attacker.name}的攻势尽数避开！`, 'win');
+  if (target.npcId === 'daoMiaomiao') {
+    addLog('【凌虚】攻势眼看就要落到实处，道渺渺宽大的道袍却只是微微一鼓，整个人如水中月影般无声滑开数尺，竟连衣角都未曾沾上半分拳风。', 'win');
+  } else {
+    addLog(`【凌虚】${who}身形宛若乘虚御风，将${attacker.isPlayer ? '你' : attacker.name}的攻势尽数避开！`, 'win');
+  }
   if ((Number(target.lingxuLevel) || 0) >= 30 && target.hp > 0) {
     const prevFx = Number(target.fengxuLayers) || 0;
     if (prevFx < FENGXU_MAX_LAYERS) {
@@ -1118,6 +1117,7 @@ function performStrike(opts) {
   const touched = new Map();
   const kills = [];
 
+  let anyZhuxieCut = false;
   for (let i = 0; i < stats.hits; i++) {
     const alive = (battle.enemies || []).filter(f => f && f.hp > 0);
     if (!alive.length || battle.over) break;
@@ -1133,6 +1133,10 @@ function performStrike(opts) {
     if (yiji.triggered) dmg *= yiji.mult;
     dmg *= dealMult;
     if (Number(e.damageTakenMult) > 0) dmg *= Number(e.damageTakenMult);
+    if (yiji.triggered && e.zhuXieBiYi) {
+      dmg *= 0.5;
+      anyZhuxieCut = true;
+    }
     dmg = Math.max(0, Math.round(dmg * scale * 10) / 10);
     if (typeof opts.flatPerHit === 'function') {
       const flat = Number(opts.flatPerHit()) || 0;
@@ -1172,7 +1176,11 @@ function performStrike(opts) {
   }
 
   if (hitSegments <= 0) {
-    addLog(`你施展【${name}】，却尽数被闪避（命中率 ${formatPercent(calcHitChance(acc, fighterEvasion(initialTarget)))}）`, '');
+    if (initialTarget.npcId === 'daoMiaomiao') {
+      addLog(`【凌虚步】你施展【${name}】，劲风方至，道渺渺悬在半空的身形如柳絮乘风般轻飘飘退开半步，招式尽数落空（命中率 ${formatPercent(calcHitChance(acc, fighterEvasion(initialTarget)))}）`, '');
+    } else {
+      addLog(`你施展【${name}】，却尽数被闪避（命中率 ${formatPercent(calcHitChance(acc, fighterEvasion(initialTarget)))}）`, '');
+    }
     if (isShanjun && yiji.triggered && pf && pf.hp > 0) {
       grantShanjunStack(pf, 1);
     }
@@ -1204,7 +1212,7 @@ function performStrike(opts) {
   if (shanjunSureHit) detail.push('必定命中');
   if (xushi) detail.push(`虚实莫测·命中 ${formatPercent(calcHitChance(acc, fighterEvasion(initialTarget)))}`);
   if (xuriOverflow > 0) detail.push(`溢出命中增伤 +${Math.round(xuriOverflow * 100)}%`);
-  if (yiji.triggered) detail.push(`一击制敌${yiji.halvedByZhuxie ? '（诸邪辟易减半）' : ''} ×${yiji.mult.toFixed(2)}`);
+  if (yiji.triggered) detail.push(`一击制敌${anyZhuxieCut ? '（诸邪辟易：受伤 -50%）' : ''} ×${yiji.mult.toFixed(2)}`);
   if (xiejinReducedTotal > 0) detail.push(`卸劲归元减免 ${fmtNum(Math.round(xiejinReducedTotal * 10) / 10)} 点`);
   if (absorbedTotal > 0) detail.push(`浩然气化去 ${fmtNum(absorbedTotal)} 点`);
   if (yuxuAbsorbedTotal > 0) detail.push(`先天罡气抵消 ${fmtNum(Math.round(yuxuAbsorbedTotal * 10) / 10)} 点`);
@@ -1215,6 +1223,9 @@ function performStrike(opts) {
   }
 
   addLog(`你施展【${name}】，对${targetText}造成 ${fmtNum(totalDamage)} 点伤害（${detail.join('，')}）`, 'dmg');
+  if (missSegments > 0 && initialTarget.npcId === 'daoMiaomiao') {
+    addLog('【凌虚步】道渺渺宽袖轻摆，袍角与地面始终隔着一线空隙，身形踏虚而转，轻描淡写间避开了几道攻势。', '');
+  }
   shakeCard(cur || initialTarget);
 
   if (isShanjun && pf && pf.hp > 0) {
@@ -1469,6 +1480,7 @@ function executeEnemyAttackWithSpec(e, target, a, opts) {
   if (yiji.triggered) dmg *= yiji.mult;
   if (Number(e.damageDealtMult) > 0) dmg *= Number(e.damageDealtMult);
   if (Number(target.damageTakenMult) > 0) dmg *= Number(target.damageTakenMult);
+  if (yiji.triggered && target.zhuXieBiYi) dmg *= 0.5;
   dmg *= scale;
   const xiejin = resolveAttackXiejin(target, e);
   let xiejinCut = 0;
@@ -1485,7 +1497,7 @@ function executeEnemyAttackWithSpec(e, target, a, opts) {
   if (shanjunSureHit) notes.push('必定命中');
   if (anyEnemyXushi) notes.push(`虚实莫测·命中 ${formatPercent(calcHitChance(lastAcc, lastEva))}`);
   if (maxOverflow > 0) notes.push(`溢出命中增伤 +${Math.round(maxOverflow * 100)}%`);
-  if (yiji.triggered) notes.push(`一击制敌${yiji.halvedByZhuxie ? '（诸邪辟易减半）' : ''} ×${yiji.mult.toFixed(2)}`);
+  if (yiji.triggered) notes.push(`一击制敌${yiji.zhuxieDamageHalf ? '（诸邪辟易：受伤 -50%）' : ''} ×${yiji.mult.toFixed(2)}`);
   if (xiejinCut > 0) notes.push(`卸劲归元减免 ${fmtNum(Math.round(xiejinCut * 10) / 10)} 点`);
   if (res.yuxuAbsorbed > 0) notes.push(`先天罡气抵消 ${fmtNum(Math.round(res.yuxuAbsorbed * 10) / 10)} 点`);
   if (Math.abs(scale - 1) > 1e-6) notes.push(`威力 ${Math.round(scale * 100)}%`);
@@ -1597,6 +1609,7 @@ function doEnemyAttack(e) {
   if (yiji.triggered) dmg *= yiji.mult;
   if (Number(e.damageDealtMult) > 0) dmg *= Number(e.damageDealtMult);
   if (Number(target.damageTakenMult) > 0) dmg *= Number(target.damageTakenMult);
+  if (yiji.triggered && target.zhuXieBiYi) dmg *= 0.5;
   const xiejin = resolveAttackXiejin(target, e);
   let xiejinCut = 0;
   if (xiejin.triggered && dmg > 0) {
@@ -1609,7 +1622,7 @@ function doEnemyAttack(e) {
   const notes = [];
   if (dodge.enemyXushi) notes.push(`虚实莫测·命中 ${formatPercent(calcHitChance(dodge.acc, dodge.eva))}`);
   if (dodge.overflow > 0) notes.push(`溢出命中增伤 +${Math.round(dodge.overflow * 100)}%`);
-  if (yiji.triggered) notes.push(`一击制敌${yiji.halvedByZhuxie ? '（诸邪辟易减半）' : ''} ×${yiji.mult.toFixed(2)}`);
+  if (yiji.triggered) notes.push(`一击制敌${yiji.zhuxieDamageHalf ? '（诸邪辟易：受伤 -50%）' : ''} ×${yiji.mult.toFixed(2)}`);
   if (xiejinCut > 0) notes.push(`卸劲归元减免 ${fmtNum(Math.round(xiejinCut * 10) / 10)} 点`);
   if (res.yuxuAbsorbed > 0) notes.push(`先天罡气抵消 ${fmtNum(Math.round(res.yuxuAbsorbed * 10) / 10)} 点`);
   addLog(`${e.name} 施展【攻势】，对${who}造成 ${fmtNum(Math.round(res.applied * 10) / 10)} 点伤害${notes.length ? `（${notes.join('，')}）` : ''}`, 'dmg');
@@ -1781,7 +1794,8 @@ function doCompanionAction(f, followUpSkillId = '') {
     const dmg = Math.max(0, Math.round(
       raw * COMPANION_DAMAGE_SCALE *
       (Number(f.damageDealtMult) > 0 ? Number(f.damageDealtMult) : 1) *
-      (Number(cur.damageTakenMult) > 0 ? Number(cur.damageTakenMult) : 1) * 10
+      (Number(cur.damageTakenMult) > 0 ? Number(cur.damageTakenMult) : 1) *
+      ((yiji.triggered && cur.zhuXieBiYi) ? 0.5 : 1) * 10
     ) / 10);
     const res = dealSegmentDamage(battle.enemies, cur, dmg);
     absorbedTotal += res.absorbed;

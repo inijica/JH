@@ -951,6 +951,7 @@ $('dialogView').addEventListener('click', (e) => {
     const node = dialogTree[currentDialogNode] || {};
     if (node.battleOnNext === 'whiteRobe') { startWhiteRobeStoryBattle(); return; }
     if (node.battleOnNext === 'xieXiaoju') { startXieXiaojuBattle(false); return; }
+    if (node.battleOnNext === 'daoMiaomiao') { startWestAlleyStoryBattle('daoMiaomiao'); return; }
     if (node.nextOnClick) { showDialogNode(node.nextOnClick); return; }
     if (typeof node.onEnd === 'function') node.onEnd();
     showDialogNode('end');
@@ -1985,7 +1986,31 @@ function storyBattleEnemyAction(e) {
     }
     return false;
   }
+  if (battle.storyBattleId === 'daoMiaomiao' && e.npcId === 'daoMiaomiao') {
+    if (e.hp <= 0 || battle.over) return true;
+    return daoMiaomiaoTurn(e);
+  }
   return false;
+}
+
+function daoMiaomiaoTurn(e) {
+  if (!e || e.hp <= 0 || battle.over || e.confused) return false;
+  e.daoTurnCount = (Number(e.daoTurnCount) || 0) + 1;
+  const target = pickWeightedTarget((battle.allies || []).filter(f => f && f.hp > 0));
+  if (!target) return true;
+  if (e.taiyiJianqiBuff || (Number(e.taiyiLayers) || 0) >= 9) {
+    addLog('【太乙伏魔剑】九层清辉绕身流转，女孩轻叹一声，袖底寒芒骤如天河倾泻，七道剑影夹裹森然罡风朝你压落。', 'crit');
+  } else if (e.daoTurnCount === 1) {
+    addLog('【太乙伏魔剑】她宽袖一拂，身形却仍如倦鸟般慵懒微垂，剑光自袖底悄然吐露，一化七影，看似漫不经心，实则封死了你周身退路。', '');
+  } else if (e.daoTurnCount % 2 === 0) {
+    addLog('【太乙伏魔剑】道渺渺足尖未曾沾地，宽袍在半空中轻轻一荡，七道清冽剑光已如流萤掠水般无声刺至。', '');
+  } else {
+    addLog('【太乙伏魔剑】她睡眼惺忪地偏了偏头，袖中剑意却随心而动，剑势绵密若云海翻涌，一剑未绝、七影已生。', '');
+  }
+  if (typeof executeEnemyAttackWithSpec === 'function') {
+    executeEnemyAttackWithSpec(e, target, e.attack, null);
+  }
+  return true;
 }
 
 function peiWenxiuTurn(e) {
@@ -2199,7 +2224,7 @@ function completeShishuStage(spared) {
   grantWestAlleySkill('lingxu');
   if (spared) {
     player.bondDaoMiaomiao = (Number(player.bondDaoMiaomiao) || 0) + 20;
-    addIntel(`你放过了青城壮汉。（道渺渺好感 +20，当前 ${Math.round(player.bondDaoMiaomiao)}）`, 'good');
+    addIntel(`你放过了青城壮汉。（道渺渺羁绊 +20，当前 ${Math.round(player.bondDaoMiaomiao)}）`, 'good');
   }
   updateCapitalNpcs();
   renderIntel();
@@ -2268,13 +2293,13 @@ function makeWestAlleyNpcEnemy(spec) {
     mianmianPoints,
     xiejinPoints,
     taiyiLevel: taiyiLv,
-    taiyiLayers: 0,
+    taiyiLayers: Math.max(0, Number(spec.taiyiLayers) || 0),
     taiyiEvaBuff: false,
     taiyiJianqiBuff: false,
     lingxuLevel: lingxuLv,
     lingxuFirstDodge: lingxuLv >= 70,
     lingxuRegenNextAt: 0,
-    fengxuLayers: 0,
+    fengxuLayers: Math.max(0, Number(spec.fengxuLayers) || 0),
     yuxuLevel: yuxuLv,
     yuxuShield: yuxuShieldAmt,
     yuxuMaxShield: yuxuShieldAmt,
@@ -2322,11 +2347,12 @@ function makeDaoMiaomiaoEnemy() {
   return makeWestAlleyNpcEnemy({
     npcId: 'daoMiaomiao',
     name: '道渺渺',
-    root: 220, comp: 220, luck: 220, con: 1200, neiLi: 20000,
-    fist: 500, blade: 500, sword: 500, changbing: 500, qimen: 500, hidden: 500,
-    medicine: 1000, poison: 300,
-    speed: 2.5, accuracy: 2.0, evasion: 1.0,
-    taiyiLevel: 50, lingxuLevel: 50, yuxuLevel: 50,
+    root: 700, comp: 900, luck: 900, con: 3500, neiLi: 90000,
+    fist: 1000, blade: 1000, sword: 1000, changbing: 1000, qimen: 1000, hidden: 1000,
+    medicine: 3000, poison: 2500,
+    speed: 10, accuracy: 2.0, evasion: 2.0,
+    taiyiLevel: 75, lingxuLevel: 75, yuxuLevel: 100,
+    taiyiLayers: 3, fengxuLayers: 3,
     zhuXieBiYi: true
   });
 }
@@ -2337,16 +2363,20 @@ function startWestAlleyStoryBattle(kind) {
     return;
   }
   let enemy = null;
-  let introLog = '';
+  let introLogs = [];
   if (kind === 'qingchengDizi') {
     enemy = makeQingchengDiziEnemy();
-    introLog = '【青城弟子】“喂喂喂？！你谁啊！干嘛上来就打？！”';
+    introLogs = ['【青城弟子】“喂喂喂？！你谁啊！干嘛上来就打？！”'];
   } else if (kind === 'qingchengZhuanghan') {
     enemy = makeQingchengZhuanghanEnemy();
-    introLog = '【青城壮汉】“废话少说，看拳！”';
+    introLogs = ['【青城壮汉】“废话少说，看拳！”'];
   } else if (kind === 'daoMiaomiao') {
     enemy = makeDaoMiaomiaoEnemy();
-    introLog = '【道渺渺】“小友，请出招吧。”';
+    introLogs = [
+      { text: '【道渺渺】宽大的道袍无风自动，下摆与袖口仍离地悬空寸许。小女孩懒洋洋地抬了抬眼，宽袖微垂，指尖已并作剑诀。', cls: '' },
+      { text: '【道渺渺】“打。”', cls: '' },
+      { text: '【诸邪辟易】清气无声荡开，道渺渺周身已凝起 3 层【太乙】与 3 层【冯虚御风】。', cls: 'crit' }
+    ];
   }
   if (!enemy) return;
 
@@ -2361,7 +2391,10 @@ function startWestAlleyStoryBattle(kind) {
   if (forfeitBtn) forfeitBtn.textContent = '放 弃 战 斗';
   const pauseBtn = $('battlePauseBtn');
   if (pauseBtn) pauseBtn.textContent = '暂 停 战 斗';
-  if (introLog) addLog(introLog, '');
+  introLogs.forEach(entry => {
+    if (typeof entry === 'string') addLog(entry, '');
+    else addLog(entry.text, entry.cls || '');
+  });
   renderBattleStructure();
   updateBattleUI();
   mainView = 'village';
@@ -2514,14 +2547,7 @@ function completeStoryBattleEnd(id, result) {
     storyFlags.peiSparDone = true;
     showDialogNode(result === 'win' ? 'peiSparWin' : 'peiSparLose');
   } else if (id === 'qingchengDizi') {
-    if (result === 'win') {
-      storyFlags.qingchengDiziDefeated = true;
-      grantWestAlleySkill('taiyi');
-      updateCapitalNpcs();
-      showDialogNode('qingchengDiziWin');
-    } else {
-      showDialogNode('qingchengDiziLose');
-    }
+    showDialogNode(result === 'win' ? 'qingchengDiziWin' : 'qingchengDiziLose');
   } else if (id === 'qingchengZhuanghan') {
     if (result === 'win') {
       showDialogNode('shishuWin');
@@ -2530,26 +2556,15 @@ function completeStoryBattleEnd(id, result) {
     }
   } else if (id === 'daoMiaomiao') {
     storyFlags.daoMiaomiaoFought = true;
-    storyFlags.yuxuFirstGranted = false;
     if (result === 'win') {
       storyFlags.daoMiaomiaoDefeated = true;
-      if (!storyFlags.yuxuObtained) {
-        storyFlags.yuxuObtained = true;
-        storyFlags.yuxuFirstGranted = true;
-        grantWestAlleySkill('yuxu');
-      }
-      updateCapitalNpcs();
-      showDialogNode('laoShishuWin');
+      showDialogNode(!storyFlags.yuxuObtained ? 'laoShishuWin' : 'laoShishuWinRepeat');
     } else if (!wasForfeited && !storyFlags.yuxuObtained) {
-      storyFlags.yuxuObtained = true;
-      storyFlags.yuxuFirstGranted = true;
-      grantWestAlleySkill('yuxu');
-      updateCapitalNpcs();
       showDialogNode('laoShishuLoseFirst');
     } else {
-      updateCapitalNpcs();
       showDialogNode('laoShishuLoseRepeat');
     }
+    updateCapitalNpcs();
   } else if (id === 'xieXiaoju') {
     if (result === 'win') {
       showDialogNode('xieXiaojuWin');
