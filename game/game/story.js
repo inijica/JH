@@ -1494,7 +1494,7 @@ ${storyFlags.yuxuFirstGranted ? '他自袖中取出一册青玉装帧的道经�
 看见来人以后，谢小菊立刻跑上前，哭唧唧地扯着裴文秀衣角。
 裴文秀却不吃她这套，翻了个白眼，没好气地甩开她的手。
 “少来，从小到大哪次不是人家找上门来，我一个人在那里帮你道歉赔罪，你自己倒是溜没影了。”
-“嘿嘿~但这次不一样，是${player.gender === '女' ? '她' : '他'}偷了我的钱包！”
+“嘿嘿但这次不一样，是${player.gender === '女' ? '她' : '他'}偷了我的钱包！”
 谢小菊理直气壮地指着你，见她一脸自信的样子，裴文秀好奇地眨了眨眼睛，看向你。
 “兄长，到底是怎么回事？”`,
     options: [
@@ -1521,40 +1521,58 @@ ${storyFlags.yuxuFirstGranted ? '他自袖中取出一册青玉装帧的道经�
     options: [
       {
         label: '确实是误会.....',
-        onSelect: () => {
-          storyFlags.xieXiaojuDone = true;
-          player.bondXieXiaoju = (Number(player.bondXieXiaoju) || 0) + 30;
-          addIntel(`与谢小菊冰释前嫌。（谢小菊好感 +30，当前 ${Math.round(player.bondXieXiaoju)}）`, 'good');
-          updateCapitalNpcs();
-          saveGame();
-        },
         next: 'xieXiaojuChoiceMisunderstand'
       },
       {
         label: '才不是什么误会',
-        onSelect: () => {
-          storyFlags.xieXiaojuDone = true;
-          player.luck = (Number(player.luck) || 0) + 5;
-          addIntel('你坚持己见，心境越发笃定。（定力 +5）', 'good');
-          updateAttrUI();
-          updateCapitalNpcs();
-          saveGame();
-        },
         next: 'xieXiaojuChoiceNot'
       }
     ]
   },
   xieXiaojuChoiceMisunderstand: {
-    speaker: '谢 小 菊',
-    text: () => `“哼，算你识相！”谢小菊见你顺坡下驴，眉眼弯了起来，“既然咱们也不打不相识了，以后我就勉为其难罩着你啦！”
-（谢小菊好感 +30）`,
-    options: []
+    speaker: '旁 白',
+    text: () => `“......”
+裴文秀狐疑地挑了挑眉，半晌后叹气道。
+“算了，既然兄长你这么说......谢小菊，可别再让我逮到你做这种事！”
+听到裴文秀的话，原本还哭丧着脸的谢小菊立刻如蒙大赦一般蹦了起来，信誓旦旦地保证道。
+“绝对不会！”
+你对此抱持怀疑态度.....
+她看你的眼神，似是亮了几分，喜笑颜开地拉起你的手，笑嘻嘻道。
+“${brotherSister()}！救命之恩，小女子无以为报！你以后就是我亲${brotherSister()}啦，不，我一定待你比亲${brotherSister()}还亲！”`,
+    options: [],
+    onEnd: () => {
+      if (!storyFlags.xieXiaojuDone) {
+        storyFlags.xieXiaojuDone = true;
+        player.bondXieXiaoju = (Number(player.bondXieXiaoju) || 0) + 30;
+        updateCapitalNpcs();
+        saveGame();
+        showToast('谢小菊羁绊+30');
+      }
+    }
   },
   xieXiaojuChoiceNot: {
-    speaker: '谢 小 菊',
-    text: () => `“呜哇，你这人怎么这么记仇啊！”谢小菊气呼呼地瞪了你一眼，抓着裴文秀的袖子躲到一旁。
-（定力 +5）`,
-    options: []
+    speaker: '旁 白',
+    text: () => `“......救命啊！！！！”
+你的话音未落，谢小菊已经撒开腿朝着院门口狂奔了。
+“杀人啦！！！！”
+然而还没等她跑出多远，裴文秀的身形已经如同鬼魅一般闪至她的身前，拦住去路。
+“你想去哪呀，小菊？”
+她微笑道。
+“笑面罗刹！”
+谢小菊惊恐地指着她的脸，而后便毫无挣扎之力地被裴文秀拖入屋中。
+“${brotherSister()}！${brotherSister()}！救命啊！！！”
+她朝着你哭喊，而你，只是微笑。`,
+    options: [],
+    onEnd: () => {
+      if (!storyFlags.xieXiaojuDone) {
+        storyFlags.xieXiaojuDone = true;
+        player.luck = (Number(player.luck) || 0) + 5;
+        updateAttrUI();
+        updateCapitalNpcs();
+        saveGame();
+        showToast('定力+5');
+      }
+    }
   }
 };
 

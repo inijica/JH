@@ -952,6 +952,7 @@ $('dialogView').addEventListener('click', (e) => {
     if (node.battleOnNext === 'whiteRobe') { startWhiteRobeStoryBattle(); return; }
     if (node.battleOnNext === 'xieXiaoju') { startXieXiaojuBattle(false); return; }
     if (node.nextOnClick) { showDialogNode(node.nextOnClick); return; }
+    if (typeof node.onEnd === 'function') node.onEnd();
     showDialogNode('end');
   }
 });
