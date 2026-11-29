@@ -1168,7 +1168,7 @@ ${storyFlags.farewellDaifuJinzhen ? '（定力 +1，医术 +20，学会了特技
   },
   laoShishuRematch: {
     speaker: '道 渺 渺',
-    text: () => `道渺渺仍静静立在巷口，宽大的道袍下摆悬于地面之上，微微鼓起。
+    text: () => `道渺渺仍静静立在巷口，宽大的道袍下摆悬于地面。
 她懒洋洋地抬眼看了你一眼，淡淡道：
 “还打么。”`,
     options: [
