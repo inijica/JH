@@ -197,10 +197,10 @@ function rollFishingCatch() {
   const roll = Math.random();
   let category, itemId;
   if (inCapital) {
-    if (roll < 0.95) {
+    if (roll < 0.975) {
       category = 'common';
       itemId = CAPITAL_COMMON_FISH[Math.floor(Math.random() * CAPITAL_COMMON_FISH.length)];
-    } else if (roll < 0.988) {
+    } else if (roll < 0.99) {
       category = 'rare';
       itemId = 'wuxueGanwu';
     } else {
