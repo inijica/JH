@@ -557,9 +557,56 @@ function buildDanshengTechniqueCard() {
   </div>`;
 }
 
+let techniquePageStart = 0;
+const TECHNIQUE_MAX_VISIBLE = 4;
+
+function shiftTechniquePage(delta) {
+  techniquePageStart += Number(delta) || 0;
+  renderTechniques();
+}
+
 function renderTechniques() {
   const el = $('technique-list');
   if (!el) return;
-  const html = buildFishingTechniqueCard() + buildPaodingTechniqueCard() + buildFarmerTechniqueCard() + buildDanshengTechniqueCard();
-  el.innerHTML = html || '<div class="tech-empty">尚未习得任何技艺</div>';
+  const cards = [
+    buildFishingTechniqueCard(),
+    buildPaodingTechniqueCard(),
+    buildFarmerTechniqueCard(),
+    buildDanshengTechniqueCard()
+  ].filter(Boolean);
+
+  const navEl = $('techniqueNav');
+  if (!cards.length) {
+    techniquePageStart = 0;
+    if (navEl) navEl.style.display = 'none';
+    el.classList.remove('tech-single');
+    el.style.removeProperty('--tech-cols');
+    el.innerHTML = '<div class="tech-empty">尚未习得任何技艺</div>';
+    return;
+  }
+
+  const maxStart = Math.max(0, cards.length - TECHNIQUE_MAX_VISIBLE);
+  if (techniquePageStart < 0) techniquePageStart = 0;
+  if (techniquePageStart > maxStart) techniquePageStart = maxStart;
+
+  const visible = cards.slice(techniquePageStart, techniquePageStart + TECHNIQUE_MAX_VISIBLE);
+  el.style.setProperty('--tech-cols', String(Math.max(1, visible.length)));
+  el.classList.toggle('tech-single', visible.length === 1);
+  el.innerHTML = visible.join('');
+
+  if (navEl) {
+    if (cards.length > TECHNIQUE_MAX_VISIBLE) {
+      navEl.style.display = 'flex';
+      const prevBtn = $('techniquePrevBtn');
+      const nextBtn = $('techniqueNextBtn');
+      const infoEl = $('techniquePageInfo');
+      if (prevBtn) prevBtn.disabled = techniquePageStart <= 0;
+      if (nextBtn) nextBtn.disabled = techniquePageStart >= maxStart;
+      if (infoEl) {
+        infoEl.textContent = `显示第 ${techniquePageStart + 1} - ${techniquePageStart + visible.length} 项（共 ${cards.length} 项）`;
+      }
+    } else {
+      navEl.style.display = 'none';
+    }
+  }
 }

@@ -819,7 +819,8 @@ function getShenningEvaBonus(enemyValue = 0, myPoints = getShenningPoints()) {
 
 function getYijiPoints() {
   const yinjianYiji = typeof getYinjianYijiBonus === 'function' ? getYinjianYijiBonus() : 0;
-  return Math.max(0, getPlayerMartialMax() / 10 + getTaiyiYijiBonus() + getShanjunYijiBonus() + getXiaozuiYijiBonus() + yinjianYiji);
+  const xieYiji = typeof getXieXiaojuYijiBonus === 'function' ? getXieXiaojuYijiBonus() : 0;
+  return Math.max(0, getPlayerMartialMax() / 10 + getTaiyiYijiBonus() + getShanjunYijiBonus() + getXiaozuiYijiBonus() + yinjianYiji + xieYiji);
 }
 function getYijiRate(enemyValue = 0) {
   return Math.max(0, getYijiPoints() - (Number(enemyValue) || 0) / 2) * 0.01;

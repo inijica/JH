@@ -389,6 +389,11 @@
       <div class="skill-columns technique-columns">
         <div class="skill-col">
           <div class="skill-col-title">技 艺</div>
+          <div id="techniqueNav" class="technique-nav" style="display:none">
+            <button type="button" id="techniquePrevBtn" onclick="shiftTechniquePage(-1)">◀ 左切</button>
+            <span id="techniquePageInfo" class="technique-page-info"></span>
+            <button type="button" id="techniqueNextBtn" onclick="shiftTechniquePage(1)">右切 ▶</button>
+          </div>
           <div id="technique-list"></div>
         </div>
       </div>
@@ -475,51 +480,7 @@
         <div class="panel bond-panel">
           <div class="panel-title">羁 绊</div>
           <div class="bond-stat">当前陪伴：<b id="bc-companion">夏扑萤</b></div>
-          <div id="bondCharTabs" class="bond-char-tabs" style="display:none"></div>
-          <div id="bondCharBox" class="bond-char">
-            <div class="bond-head">
-              <div class="bond-name" id="bc-name">夏 扑 萤</div>
-              <div class="bond-bond">羁绊：<b id="bc-bond">50</b></div>
-            </div>
-            <div class="bond-stat">根骨：<b id="bc-root">12</b></div>
-            <div class="bond-stat">悟性：<b id="bc-comp">25</b></div>
-            <div class="bond-stat">定力：<b id="bc-luck">15</b></div>
-            <div class="bond-stat">体魄：<b id="bc-con">25</b></div>
-            <div class="bond-stat">内力：<b id="bc-neili">70</b></div>
-            <div class="bond-stat">行动速度：<b id="bc-speed">0.37</b></div>
-            <div class="bond-stat">命中率：<b id="bc-acc">99%</b></div>
-            <div class="bond-stat">闪避率：<b id="bc-eva">22%</b></div>
-            <div class="bond-divider"></div>
-            <div id="bc-skill-list">
-              <div class="bond-skill">青鸢飞纵（十二重）</div>
-              <div class="bond-skill">飞石破（九重）</div>
-              <div class="bond-skill">淬火呼吸法（九重）</div>
-            </div>
-            <div class="bond-divider"></div>
-            <div class="bond-martial-grid">
-              <div class="bond-martial-col">
-                <div class="bond-stat">拳掌：<b id="bc-fist">20</b></div>
-                <div class="bond-stat">剑法：<b id="bc-sword">20</b></div>
-                <div class="bond-stat">刀法：<b id="bc-blade">20</b></div>
-              </div>
-              <div class="bond-martial-col">
-                <div class="bond-stat">长兵：<b id="bc-changbing">20</b></div>
-                <div class="bond-stat">奇门：<b id="bc-qimen">20</b></div>
-                <div class="bond-stat">暗器：<b id="bc-hidden">68</b></div>
-              </div>
-            </div>
-            <div class="bond-divider"></div>
-            <div class="bond-note" id="bc-note">战斗中全属性 +50%</div>
-            <div class="bond-btn-grid">
-              <button type="button" class="bond-spar-btn" id="bondSparBtn">切 磋</button>
-              <button type="button" class="bond-spar-btn" id="bondTeachBtn">请 教</button>
-              <button type="button" class="bond-spar-btn" id="bondCompanionBtn">陪 伴</button>
-              <button type="button" class="bond-spar-btn" id="bondTransferBtn">传 授</button>
-              <button type="button" class="bond-spar-btn" id="bondStrategyBtn">修行策略</button>
-              <button type="button" class="bond-spar-btn" id="bondGuideBtn">指 点</button>
-              <button type="button" class="bond-spar-btn" id="bondGiftPaintBtn">赠 画</button>
-            </div>
-          </div>
+          <div id="bondCharsGrid" class="bond-chars-grid"></div>
         </div>
       </div>
     </div>

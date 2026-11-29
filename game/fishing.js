@@ -139,7 +139,7 @@ function finishFishing(caughtAt) {
   } else {
     const baseExp = { common: 16, rare: 37, epic: 100 }[result.category] || 12;
     const qEffect = Math.max(0, result.Q * 0.3);
-    result.expGained = (baseExp + qEffect * 0.75) * (1 + qEffect * 0.001) * (result.rewardCount || 1) * getFishingExpMultiplier();
+    result.expGained = (baseExp + qEffect * 0.75) * (1 + qEffect * 0.002) * (result.rewardCount || 1) * getFishingExpMultiplier();
     addFishingExp(result.expGained);
   }
   if (getFishingLevel() > oldLevel) result.levelUp = getFishingLevel();
@@ -172,7 +172,7 @@ function rollFishingQuality() {
   const L = getFishingLevel();
   const S = getTotalLuck();
 
-  const P = 0.03 * L + 0.1 * S;
+  const P = 0.03 * L + 0.001 * S;
   const R1p = Math.pow(Math.random(), 1.5) * 1.25;
   const R2p = Math.pow(Math.random(), 1.5) * 1.25;
   const baodi = Math.max(0, 70 * (P - 0.5));

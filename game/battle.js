@@ -166,7 +166,9 @@ function buildPlayerFighter() {
     hidden: getTotalHidden(),
     accuracy: getAccuracyRate(),
     evasion: getEvasionRate(),
+    bondAccuracyBonus: 0,
     bondEvasionBonus: 0,
+    bondYijiBonus: 0,
     root: getTotalRoot(),
     comp: getTotalComp(),
     luck: getTotalLuck(),
@@ -252,6 +254,16 @@ function buildBondCompanionFighter(charId = BOND_SPAR_ID) {
   const evaVal = typeof getBondEvasion === 'function'
     ? getBondEvasion(cid)
     : (0.10 + qy * 0.01 + (qy >= 25 ? 0.1 : 0) + (extraStats.evasion || 0));
+  const bondFist = ((Number(def.fist) || 0) + extraStats.fist) * boost;
+  const bondBlade = (typeof getBondBlade === 'function' ? getBondBlade(cid) : ((Number(def.blade) || 0) + extraStats.blade)) * boost;
+  const bondSword = ((Number(def.sword) || 0) + extraStats.sword) * boost;
+  const bondChangbing = ((Number(def.changbing) || 0) + extraStats.changbing) * boost;
+  const bondQimen = ((Number(def.qimen) || 0) + extraStats.qimen) * boost;
+  const bondHidden = (getBondHidden(cid) + extraStats.hidden) * boost;
+  const bondMaxMartial = Math.max(bondFist, bondBlade, bondSword, bondChangbing, bondQimen, bondHidden);
+  const bondRoot = getBondRoot(cid) * boost;
+  const bondComp = getBondComp(cid) * boost;
+  const bondLuck = getBondLuck(cid) * boost;
   return {
     uid: 'ally-bond-' + cid,
     id: cid,
@@ -266,22 +278,22 @@ function buildBondCompanionFighter(charId = BOND_SPAR_ID) {
     speed: getBondSpeed(cid) * boost,
     con,
     neiLi: bondNeiLi,
-    fist: ((Number(def.fist) || 0) + extraStats.fist) * boost,
-    blade: ((Number(def.blade) || 0) + extraStats.blade) * boost,
-    sword: ((Number(def.sword) || 0) + extraStats.sword) * boost,
-    changbing: ((Number(def.changbing) || 0) + extraStats.changbing) * boost,
-    qimen: ((Number(def.qimen) || 0) + extraStats.qimen) * boost,
-    hidden: (getBondHidden(cid) + extraStats.hidden) * boost,
+    fist: bondFist,
+    blade: bondBlade,
+    sword: bondSword,
+    changbing: bondChangbing,
+    qimen: bondQimen,
+    hidden: bondHidden,
     accuracy: accVal,
     evasion: evaVal,
-    root: getBondRoot(cid) * boost,
-    comp: getBondComp(cid) * boost,
-    luck: getBondLuck(cid) * boost,
-    yijiPoints: (Number(extraStats.yijiPoints) || 0),
-    xushiPoints: (Number(extraStats.xushiPoints) || 0),
-    mianmianPoints: (Number(extraStats.mianmianPoints) || 0),
-    shenningPoints: (Number(extraStats.shenningPoints) || 0),
-    xiejinPoints: (Number(extraStats.xiejinPoints) || 0),
+    root: bondRoot,
+    comp: bondComp,
+    luck: bondLuck,
+    yijiPoints: bondMaxMartial / 10 + (Number(extraStats.yijiPoints) || 0),
+    xushiPoints: bondComp * 0.5 + (Number(extraStats.xushiPoints) || 0),
+    mianmianPoints: bondRoot * 0.5 + (Number(extraStats.mianmianPoints) || 0),
+    shenningPoints: bondLuck * 0.5 + (Number(extraStats.shenningPoints) || 0),
+    xiejinPoints: bondNeiLi / 100 + (Number(extraStats.xiejinPoints) || 0),
     medicine: (Number(def.medicine) || 0) * boost,
     poison: (Number(def.poison) || 0) * boost,
     attack: defaultAttack,
@@ -325,17 +337,39 @@ function buildCompanionFighters(excludeIds, withCompanion = true) {
   return out;
 }
 
-/* 150 羁绊解锁：与夏扑萤同阵营并肩作战时，双方闪避 +35%，玩家行动速度 += 夏扑萤行动速度/10 */
+/* 同阵营并肩作战羁绊加成：
+   - 夏扑萤 150 羁绊：双方闪避 +35%，玩家行动速度 += 夏扑萤行动速度/10
+   - 谢小菊 300 羁绊：双方行动速度 ×1.2（乘算），命中 +50%（加算）、闪避 +50%（加算）、一击制敌 +35 */
 function applyBondSameCampBonus(allies) {
-  if (getBondValue('xiaPuying') < 150) return;
   const playerFighter = allies.find(f => f && f.isPlayer && f.hp > 0);
-  const companionFighter = allies.find(f => f && f.id === 'xiaPuying' && f.hp > 0);
-  if (!playerFighter || !companionFighter) return;
+  if (!playerFighter) return;
   if (!Array.isArray(battle.enemies) || !battle.enemies.some(f => f && f.hp > 0)) return;
-  playerFighter.bondEvasionBonus = 0.35;
-  playerFighter.evasion = (Number(playerFighter.evasion) || 0) + 0.35;
-  companionFighter.evasion = (Number(companionFighter.evasion) || 0) + 0.35;
-  playerFighter.speed = (Number(playerFighter.speed) || 0) + (Number(companionFighter.speed) || 0) / 10;
+
+  if (getBondValue('xiaPuying') >= 150) {
+    const xiaFighter = allies.find(f => f && f.id === 'xiaPuying' && f.hp > 0);
+    if (xiaFighter) {
+      playerFighter.bondEvasionBonus = (Number(playerFighter.bondEvasionBonus) || 0) + 0.35;
+      playerFighter.evasion = (Number(playerFighter.evasion) || 0) + 0.35;
+      xiaFighter.evasion = (Number(xiaFighter.evasion) || 0) + 0.35;
+      playerFighter.speed = (Number(playerFighter.speed) || 0) + (Number(xiaFighter.speed) || 0) / 10;
+    }
+  }
+
+  if (getBondValue('xieXiaoju') >= 300) {
+    const xieFighter = allies.find(f => f && f.id === 'xieXiaoju' && f.hp > 0);
+    if (xieFighter) {
+      playerFighter.speed = (Number(playerFighter.speed) || 0) * 1.2;
+      xieFighter.speed = (Number(xieFighter.speed) || 0) * 1.2;
+      playerFighter.bondAccuracyBonus = (Number(playerFighter.bondAccuracyBonus) || 0) + 0.5;
+      playerFighter.accuracy = (Number(playerFighter.accuracy) || 0) + 0.5;
+      xieFighter.accuracy = (Number(xieFighter.accuracy) || 0) + 0.5;
+      playerFighter.bondEvasionBonus = (Number(playerFighter.bondEvasionBonus) || 0) + 0.5;
+      playerFighter.evasion = (Number(playerFighter.evasion) || 0) + 0.5;
+      xieFighter.evasion = (Number(xieFighter.evasion) || 0) + 0.5;
+      playerFighter.bondYijiBonus = (Number(playerFighter.bondYijiBonus) || 0) + 35;
+      xieFighter.yijiPoints = (Number(xieFighter.yijiPoints) || 0) + 35;
+    }
+  }
 }
 
 function buildAllyTeam(excludeIds, withCompanion = true) {
@@ -421,7 +455,7 @@ function fighterNeiLi(f) {
 /* 有效命中：含【太乙】每层 +5% */
 function fighterAccuracy(f) {
   if (!f) return 0.9;
-  const base = f.isPlayer ? getAccuracyRate() : (Number(f.accuracy) || 0.9);
+  const base = f.isPlayer ? (getAccuracyRate() + (Number(f.bondAccuracyBonus) || 0)) : (Number(f.accuracy) || 0.9);
   const taiyiAcc = (Number(f.taiyiLayers) || 0) * (typeof TAIYI_STACK_ACC === 'number' ? TAIYI_STACK_ACC : 0.05);
   return Math.max(0, base + taiyiAcc);
 }
@@ -463,7 +497,7 @@ function fighterShenningPoints(f) {
 
 function fighterYijiPoints(f, opts) {
   if (!f) return 0;
-  let pts = f.isPlayer ? getYijiPoints() : getEnemySkillValue('yiji', f);
+  let pts = f.isPlayer ? (getYijiPoints() + (Number(f.bondYijiBonus) || 0)) : getEnemySkillValue('yiji', f);
   if (f.isPlayer && (Number(f.shanjunLayers) || 0) >= SHANJUN_MAX_LAYERS) pts += 70;
   if (opts && opts.isShanjun) {
     if ((Number(f.shanjunLevel) || 0) >= 10 && !f.shanjunFirstCastUsed) pts += 70;
@@ -2235,7 +2269,7 @@ function battleStep(dt) {
   }
 
   /* 【诡异毒素】：超大型白衣怪人在场时，每秒给在场所有存活角色（含自己）叠加一层；
-     每层每秒流失 5 点气血，对超大型白衣怪人则转变为每秒回复 5 点气血 */
+     每层每秒流失 10 点气血，对超大型白衣怪人则转变为每秒回复 10 点气血 */
   {
     const hasGiant = (battle.enemies || []).some(e => e && e.hp > 0 && e.isGiantWhiteRobe);
     const anyPoisoned = allFighters().some(f => f && f.hp > 0 && Number(f.weirdPoisonStacks) > 0);

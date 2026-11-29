@@ -275,6 +275,7 @@ function getPaodingBladeBonus() {
 function getTotalBlade() {
   return player.blade + getPaodingBladeBonus() + getPaodingDaoBladeBonus() +
     (typeof getShanjunBladeBonus === 'function' ? getShanjunBladeBonus() : 0) +
+    (typeof getXieXiaojuBladeBonus === 'function' ? getXieXiaojuBladeBonus() : 0) +
     (typeof getCompanionAttrBonus === 'function' ? getCompanionAttrBonus('blade') : 0);
 }
 
@@ -592,16 +593,8 @@ function startXiePaintLesson() {
   ensureDanshengTechnique();
   if (!player.teachCd || typeof player.teachCd !== 'object') player.teachCd = {};
   player.teachCd.xiePaintLesson = Date.now() + XIE_PAINT_LESSON_CD_MS;
-  const expGain = Math.max(1, Math.round(300 * getDanshengExpMultiplier()));
-  addDanshengExp(expGain);
-  addBondValue('xieXiaoju', 2);
-  const expStr = typeof fmtExpRound === 'function' ? fmtExpRound(expGain) : expGain;
-  addIntel(`谢小菊手把手教你运笔设色，【丹生】获得 ${expStr} 点经验，谢小菊羁绊 +2。`, 'good');
-  renderBondPanel();
-  updateAttrUI();
   saveGame();
-  showDialogNode('end');
-  showToast(`【丹生】+${expStr} 经验，谢小菊羁绊 +2`);
+  showDialogNode('xiePaintLesson');
 }
 
 function getPaodingFixedBonus() {
@@ -2098,14 +2091,22 @@ function getBondAccuracy(charId = 'xiaPuying') {
   const b = ensureBondChar(charId);
   const qy = Number(b.levels.qingyuan) || 0;
   const ex = getBondExtraMartialStats(charId);
-  return 0.9 + qy * 0.0075 + (ex.accuracy || 0);
+  let acc = 0.9 + qy * 0.0075 + (ex.accuracy || 0);
+  if (charId === 'xieXiaoju' && getBondValue('xieXiaoju') >= 120) {
+    acc += (getBondBlade('xieXiaoju') / 10) / 100;
+  }
+  return acc;
 }
 
 function getBondEvasion(charId = 'xiaPuying') {
   const b = ensureBondChar(charId);
   const qy = Number(b.levels.qingyuan) || 0;
   const ex = getBondExtraMartialStats(charId);
-  return 0.10 + qy * 0.01 + (qy >= 25 ? 0.1 : 0) + (ex.evasion || 0);
+  let eva = 0.10 + qy * 0.01 + (qy >= 25 ? 0.1 : 0) + (ex.evasion || 0);
+  if (charId === 'xieXiaoju' && getBondValue('xieXiaoju') >= 120) {
+    eva += (getBondBlade('xieXiaoju') / 10) / 100;
+  }
+  return eva;
 }
 
 /* 羁绊角色自身的暗器（不含玩家羁绊反哺，防止与 getTotalHidden 相互递归） */
@@ -2125,7 +2126,35 @@ function getBondHidden(charId = 'xiaPuying') {
   return hidden;
 }
 
-/* 陪伴角色给玩家附加相当于其 (15% + 羁绊/100%)（取整）的全属性（绝不调用 player getter，避免递归） */
+/* 羁绊角色自身的刀法（不含玩家羁绊反哺，防止与 getTotalBlade 相互递归） */
+function getBondOwnBlade(charId = 'xiaPuying') {
+  const def = getBondCharDef(charId);
+  const ex = getBondExtraMartialStats(charId);
+  return (Number(def.blade) || 0) + (Number(ex.blade) || 0);
+}
+
+/* 羁绊角色的最终刀法：谢小菊 50 羁绊起，额外 + 玩家总刀法/10 */
+function getBondBlade(charId = 'xiaPuying') {
+  let blade = getBondOwnBlade(charId);
+  if (charId === 'xieXiaoju' && getBondValue('xieXiaoju') >= 50) {
+    blade += getTotalBlade() / 10;
+  }
+  return blade;
+}
+
+/* 谢小菊 50 羁绊对玩家的刀法加成（用 getBondOwnBlade 避免递归） */
+function getXieXiaojuBladeBonus() {
+  if (typeof getBondValue !== 'function' || getBondValue('xieXiaoju') < 50) return 0;
+  return getBondOwnBlade('xieXiaoju') / 10;
+}
+
+/* 谢小菊 120 羁绊对玩家的一击制敌加成：谢小菊刀法/50 */
+function getXieXiaojuYijiBonus() {
+  if (typeof getBondValue !== 'function' || getBondValue('xieXiaoju') < 120) return 0;
+  return getBondBlade('xieXiaoju') / 50;
+}
+
+/* 陪伴角色给玩家附加相当于其 floor(15 + 羁绊/100)% 的全属性（绝不调用 player getter，避免递归） */
 function getCompanionAttrBonus(key) {
   if (!player || !player.surname) return 0;
   const ids = getActiveCompanionIds();
@@ -2134,7 +2163,8 @@ function getCompanionAttrBonus(key) {
   ids.forEach(cid => {
     const def = getBondCharDef(cid);
     const ex = getBondExtraMartialStats(cid);
-    const ratio = 0.15 + getBondValue(cid) / 10000;
+    const sharePct = Math.floor(15 + getBondValue(cid) / 100);
+    const ratio = sharePct / 100;
     let val = 0;
     if (key === 'root') val = getBondRoot(cid);
     else if (key === 'comp') val = getBondComp(cid);
@@ -2142,7 +2172,7 @@ function getCompanionAttrBonus(key) {
     else if (key === 'con') val = getBondCon(cid);
     else if (key === 'neiLi') val = getBondNeiLi(cid);
     else if (key === 'fist') val = (Number(def.fist) || 0) + ex.fist;
-    else if (key === 'blade') val = (Number(def.blade) || 0) + ex.blade;
+    else if (key === 'blade') val = getBondOwnBlade(cid);
     else if (key === 'sword') val = (Number(def.sword) || 0) + ex.sword;
     else if (key === 'changbing') val = (Number(def.changbing) || 0) + ex.changbing;
     else if (key === 'qimen') val = (Number(def.qimen) || 0) + ex.qimen;
@@ -2325,6 +2355,16 @@ function makeBondSparEnemy(charId = selectedBondCharId) {
     const fei = getFeishipoStats(Number(b.levels.feishipo) || 1);
     attack = { name: '飞石破', multiplier: fei.multiplier, hits: fei.hits, stat: 'hidden' };
   }
+  const sparFist = (Number(def.fist) || 0) + extraStats.fist;
+  const sparBlade = getBondBlade(cid);
+  const sparSword = (Number(def.sword) || 0) + extraStats.sword;
+  const sparChangbing = (Number(def.changbing) || 0) + extraStats.changbing;
+  const sparQimen = (Number(def.qimen) || 0) + extraStats.qimen;
+  const sparHidden = hidden + extraStats.hidden;
+  const sparMaxMartial = Math.max(sparFist, sparBlade, sparSword, sparChangbing, sparQimen, sparHidden);
+  const sparRoot = getBondRoot(cid);
+  const sparComp = getBondComp(cid);
+  const sparLuck = getBondLuck(cid);
   return {
     name: def.name,
     npcId: cid,
@@ -2335,24 +2375,24 @@ function makeBondSparEnemy(charId = selectedBondCharId) {
     speed,
     con,
     neiLi,
-    fist: (Number(def.fist) || 0) + extraStats.fist,
-    blade: (Number(def.blade) || 0) + extraStats.blade,
-    sword: (Number(def.sword) || 0) + extraStats.sword,
-    changbing: (Number(def.changbing) || 0) + extraStats.changbing,
-    qimen: (Number(def.qimen) || 0) + extraStats.qimen,
-    hidden: hidden + extraStats.hidden,
+    fist: sparFist,
+    blade: sparBlade,
+    sword: sparSword,
+    changbing: sparChangbing,
+    qimen: sparQimen,
+    hidden: sparHidden,
     medicine: Number(def.medicine) || 0,
     poison: Number(def.poison) || 0,
     accuracy: getBondAccuracy(cid),
     evasion: getBondEvasion(cid),
-    root: getBondRoot(cid),
-    comp: getBondComp(cid),
-    luck: getBondLuck(cid),
-    yijiPoints: Number(extraStats.yijiPoints) || 0,
-    xushiPoints: Number(extraStats.xushiPoints) || 0,
-    mianmianPoints: Number(extraStats.mianmianPoints) || 0,
-    shenningPoints: Number(extraStats.shenningPoints) || 0,
-    xiejinPoints: Number(extraStats.xiejinPoints) || 0,
+    root: sparRoot,
+    comp: sparComp,
+    luck: sparLuck,
+    yijiPoints: sparMaxMartial / 10 + (Number(extraStats.yijiPoints) || 0),
+    xushiPoints: sparComp * 0.5 + (Number(extraStats.xushiPoints) || 0),
+    mianmianPoints: sparRoot * 0.5 + (Number(extraStats.mianmianPoints) || 0),
+    shenningPoints: sparLuck * 0.5 + (Number(extraStats.shenningPoints) || 0),
+    xiejinPoints: neiLi / 100 + (Number(extraStats.xiejinPoints) || 0),
     shanjunLevel: shanjunLv,
     shanjunLayers: 0,
     shanjunFirstCastUsed: false,
@@ -2442,7 +2482,7 @@ function handleBondSparWin(charId = BOND_SPAR_ID) {
   const ex = getBondExtraMartialStats(cid);
 
   const bondMartialTotal = ((Number(def.fist) || 0) + ex.fist) +
-                           ((Number(def.blade) || 0) + ex.blade) +
+                           getBondBlade(cid) +
                            ((Number(def.sword) || 0) + ex.sword) +
                            ((Number(def.changbing) || 0) + ex.changbing) +
                            ((Number(def.qimen) || 0) + ex.qimen) +
@@ -3343,183 +3383,182 @@ function getBondExtraMartialStats(charId = 'xiaPuying') {
   return extra;
 }
 
-function renderBondPanel() {
-  const box = $('bondCharBox');
-  if (!box) return;
-  const unlocked = getUnlockedBondCharIds();
-  if (!unlocked.includes(selectedBondCharId)) {
-    selectedBondCharId = unlocked[0] || 'xiaPuying';
+function toggleBondCompanion(charId) {
+  const cid = isBondCharId(charId) ? charId : selectedBondCharId;
+  const def = getBondCharDef(cid);
+  const ids = getActiveCompanionIds();
+  const maxSlots = typeof getMaxCompanionSlots === 'function' ? getMaxCompanionSlots() : 1;
+  const idx = ids.indexOf(cid);
+  if (idx >= 0) {
+    ids.splice(idx, 1);
+    player.companionIds = ids;
+    player.companionId = ids[0] || '';
+    showToast(`已取消${def.name}的陪伴`);
+  } else if (ids.length < maxSlots) {
+    ids.push(cid);
+    player.companionIds = ids;
+    player.companionId = ids[0] || '';
+    const b = ensureBondChar(cid);
+    b.lastCompanionBondAt = Date.now();
+    showToast(`${def.name}现在会陪着你一起行动了`);
+  } else if (maxSlots === 1) {
+    player.companionIds = [cid];
+    player.companionId = cid;
+    const b = ensureBondChar(cid);
+    b.lastCompanionBondAt = Date.now();
+    showToast(`已切换为${def.name}陪着你一起行动`);
+  } else {
+    showToast(`当前最多同时陪伴 ${maxSlots} 人，请先取消一位陪伴角色`);
+    return;
   }
-  const cid = selectedBondCharId;
+  updateAttrUI();
+  renderBondPanel();
+  saveGame();
+}
+
+function buildBondCharCardHtml(cid, activeCompanions, busy) {
   const def = getBondCharDef(cid);
   const b = ensureBondChar(cid);
   const bond = getBondValue(cid);
   const extraStats = getBondExtraMartialStats(cid);
   const fmtBondInt = v => Math.round(Number(v) || 0).toString();
-  const activeCompanions = getActiveCompanionIds();
-  const maxSlots = typeof getMaxCompanionSlots === 'function' ? getMaxCompanionSlots() : 1;
   const isComp = activeCompanions.includes(cid);
 
-  /* 多羁绊角色切换标签 */
-  const tabsEl = $('bondCharTabs');
-  if (tabsEl) {
-    if (unlocked.length > 1) {
-      tabsEl.style.display = 'flex';
-      tabsEl.innerHTML = unlocked.map(id => {
-        const d = getBondCharDef(id);
-        const mark = activeCompanions.includes(id) ? ' · 陪伴中' : '';
-        return `<button type="button" class="bond-char-tab ${id === cid ? 'active' : ''}" data-bond-char="${id}">${escapeHtml(d.name + mark)}</button>`;
-      }).join('');
-      tabsEl.querySelectorAll('[data-bond-char]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          selectedBondCharId = btn.dataset.bondChar;
-          renderBondPanel();
-        });
-      });
-    } else {
-      tabsEl.style.display = 'none';
-      tabsEl.innerHTML = '';
+  const skillListHtml = getBondKnownSkillIds(cid).map(id => {
+    const lv = Number(b.levels[id]) || 0;
+    return `<div class="bond-skill">${escapeHtml(getBondSkillName(id))}（${levelToChinese(lv)}重）</div>`;
+  }).join('');
+
+  const rate = getBondNeiLiRatePerMin(cid);
+  const cultTimes = calcBondCultTimes(getBondRoot(cid), getBondComp(cid));
+  const sharePct = Math.floor(15 + bond / 100);
+  const unlockLines = [];
+  if (cid === 'xiaPuying') {
+    if (bond >= 20) {
+      const bondToPlayer = getBondOwnHidden('xiaPuying') / 10;
+      const playerToBond = getTotalHidden() / 10;
+      unlockLines.push(`20羁绊解锁——你与夏扑萤的暗器提升【对方暗器属性/10】点（你 +${fmtBondInt(bondToPlayer)}，夏扑萤 +${fmtBondInt(playerToBond)}）`);
+    }
+    if (bond >= 50) unlockLines.push(`50羁绊解锁——你的青鸢飞纵修炼效率 +${fmtBondInt((Number(b.levels.qingyuan) || 0) * 5)}%，夏扑萤的体魄 +${fmtBondInt(b.levels.qingyuan)}`);
+    if (bond >= 150) unlockLines.push(`150羁绊解锁——同阵营并肩作战时，你和夏扑萤的闪避 +35%；你的行动速度 +${(Number(getBondSpeed('xiaPuying')) / 10).toFixed(2)}`);
+    if (bond >= 500) unlockLines.push('500羁绊解锁——夏扑萤每次行动后立刻进行一次飞石破攻击');
+  } else if (cid === 'xieXiaoju') {
+    if (bond >= 50) {
+      const bondToPlayer = getBondOwnBlade('xieXiaoju') / 10;
+      const playerToBond = getTotalBlade() / 10;
+      unlockLines.push(`50羁绊解锁——你与谢小菊的刀法提升【对方刀法属性/10】点（你 +${fmtBondInt(bondToPlayer)}，谢小菊 +${fmtBondInt(playerToBond)}）`);
+    }
+    if (bond >= 120) {
+      const xieBlade = getBondBlade('xieXiaoju');
+      unlockLines.push(`120羁绊解锁——谢小菊的命中率、闪避率提升【谢小菊刀法/10】%（+${fmtRate(xieBlade / 10)}%），你的一击制敌提升【谢小菊刀法/50】点（+${fmtBondInt(xieBlade / 50)}）`);
+    }
+    if (bond >= 300) {
+      unlockLines.push('300羁绊解锁——同阵营并肩作战时，你们的行动速度提升20%（乘算），命中率提升50%（加算）、闪避率提升50%（加算）、一击制敌提升35');
     }
   }
+  const noteText =
+    `战斗中全属性 +${fmtBondInt(bond * 0.1)}%\n` +
+    `与其切磋的经验奖励 +${fmtBondInt(bond * 0.5)}%\n` +
+    `陪伴加成：为你附加其 ${sharePct}% 全属性，每10分钟羁绊 +2，自动修炼武功速度翻倍\n` +
+    `内力增速 ${fmtRate(Math.round(rate * 1000) / 1000)}/分钟\n` +
+    `每${isComp ? '半' : ''}小时自动修炼 ${cultTimes} 次武功\n` +
+    `每两小时根骨、悟性、定力 +${Math.round(BOND_GROWTH_RATIO * 100)}%（至少 +1）` +
+    (unlockLines.length ? `\n---\n${unlockLines.join('\n')}` : '');
 
-  const set = (id, val) => {
-    const el = $(id);
-    if (el) el.textContent = val;
-  };
-  set('bc-name', def.displayName || def.name);
-  set('bc-bond', fmtBondInt(bond));
-  set('bc-root', fmtBondInt(getBondRoot(cid)));
-  set('bc-comp', fmtBondInt(getBondComp(cid)));
-  set('bc-luck', fmtBondInt(getBondLuck(cid)));
-  set('bc-con', fmtBondInt(getBondCon(cid)));
-  set('bc-neili', fmtBondInt(getBondNeiLi(cid)));
-  set('bc-speed', fmtDecimal(Math.round((Number(getBondSpeed(cid)) || 0) * 100) / 100));
-  set('bc-acc', formatPercent(getBondAccuracy(cid)));
-  set('bc-eva', formatPercent(getBondEvasion(cid)));
-  set('bc-fist', fmtBondInt((Number(def.fist) || 0) + extraStats.fist));
-  set('bc-blade', fmtBondInt((Number(def.blade) || 0) + extraStats.blade));
-  set('bc-sword', fmtBondInt((Number(def.sword) || 0) + extraStats.sword));
-  set('bc-changbing', fmtBondInt((Number(def.changbing) || 0) + extraStats.changbing));
-  set('bc-qimen', fmtBondInt((Number(def.qimen) || 0) + extraStats.qimen));
-  set('bc-hidden', fmtBondInt(getBondHidden(cid) + extraStats.hidden));
-  const skillList = $('bc-skill-list');
-  if (skillList) {
-    skillList.innerHTML = getBondKnownSkillIds(cid).map(id => {
-      const lv = Number(b.levels[id]) || 0;
-      return `<div class="bond-skill">${escapeHtml(getBondSkillName(id))}（${levelToChinese(lv)}重）</div>`;
-    }).join('');
-  }
-  const compNames = activeCompanions.map(id => getBondCharDef(id).name);
-  set('bc-companion', compNames.length ? `${compNames.join('、')}（${compNames.length}/${maxSlots}）` : `无（0/${maxSlots}）`);
+  const sparCd = getSparCdLeft(cid);
+  const sparText = sparCd > 0 ? `切磋冷却 ${Math.ceil(sparCd / 1000)}s` : (busy ? '切 磋 中...' : '切 磋');
+  const teachCd = getBondTeachCdLeft(cid);
+  const teachText = teachCd > 0 ? `请教冷却 ${Math.ceil(teachCd / 1000)}s` : '请 教';
+  const guideCd = getBondGuideCdLeft(cid);
+  const guideText = guideCd > 0 ? `指点冷却 ${Math.ceil(guideCd / 1000)}s` : '指 点';
+  const portraitCount = (player.inventory || []).reduce((acc, it) => (
+    it && it.id === 'portrait' && it.data && it.data.charId === cid ? acc + (Number(it.qty) || 0) : acc
+  ), 0);
+  const giftText = portraitCount > 0 ? `赠 画(${portraitCount})` : '赠 画';
 
-  const note = $('bc-note');
-  if (note) {
-    const rate = getBondNeiLiRatePerMin(cid);
-    const cultTimes = calcBondCultTimes(getBondRoot(cid), getBondComp(cid));
-    const sharePct = Math.round((15 + bond / 100) * 100) / 100;
-    const unlockLines = [];
-    if (cid === 'xiaPuying') {
-      if (bond >= 20) {
-        const bondToPlayer = getBondOwnHidden('xiaPuying') / 10;
-        const playerToBond = getTotalHidden() / 10;
-        unlockLines.push(`20羁绊：你与夏扑萤的暗器互相 +对方暗器/10（你 +${fmtBondInt(bondToPlayer)}，夏扑萤 +${fmtBondInt(playerToBond)}）`);
-      }
-      if (bond >= 50) unlockLines.push(`50羁绊：你的青鸢飞纵修炼效率 +${fmtBondInt((Number(b.levels.qingyuan) || 0) * 5)}%，夏扑萤的体魄 +${fmtBondInt(b.levels.qingyuan)}`);
-      if (bond >= 150) unlockLines.push(`150羁绊：同阵营并肩作战时，你和夏扑萤的闪避 +35%；你的行动速度 +${(Number(getBondSpeed('xiaPuying')) / 10).toFixed(2)}`);
-      if (bond >= 500) unlockLines.push('500羁绊：夏扑萤每次行动后立刻进行一次飞石破攻击');
-    }
-    note.textContent =
-      `战斗中全属性 +${fmtBondInt(bond * 0.1)}%\n` +
-      `与其切磋的经验奖励 +${fmtBondInt(bond * 0.5)}%\n` +
-      `陪伴加成：为你附加其 ${fmtDecimal(sharePct)}%（取整）全属性，每10分钟羁绊 +2\n` +
-      `内力增速 ${fmtRate(Math.round(rate * 1000) / 1000)}/分钟\n` +
-      `每${isComp ? '半' : ''}小时自动修炼 ${cultTimes} 次武功（悟性+根骨每达10/100/1000加1次）\n` +
-      `每两小时根骨、悟性、定力 +${Math.round(BOND_GROWTH_RATIO * 100)}%（至少 +1）` +
-      (unlockLines.length ? `\n${unlockLines.join('\n')}` : '');
-  }
-
-  const btn = $('bondSparBtn');
-  if (btn) {
-    const cdLeft = getSparCdLeft(cid);
-    const busy = !!battleActive();
-    btn.disabled = cdLeft > 0 || busy;
-    btn.textContent = cdLeft > 0 ? `切磋冷却 ${Math.ceil(cdLeft / 1000)}s` : (busy ? '切 磋 中...' : '切 磋');
-  }
-
-  const teachBtn = $('bondTeachBtn');
-  if (teachBtn) {
-    const cdLeft = getBondTeachCdLeft(cid);
-    const busy = !!battleActive();
-    teachBtn.disabled = cdLeft > 0 || busy;
-    teachBtn.textContent = cdLeft > 0 ? `请教冷却 ${Math.ceil(cdLeft / 1000)}s` : '请 教';
-  }
-
-  const compBtn = $('bondCompanionBtn');
-  if (compBtn) {
-    compBtn.textContent = isComp ? '取消陪伴' : '设为陪伴';
-  }
-
-  const guideBtn = $('bondGuideBtn');
-  if (guideBtn) {
-    const cdLeft = getBondGuideCdLeft(cid);
-    const busy = !!battleActive();
-    guideBtn.disabled = cdLeft > 0 || busy;
-    guideBtn.textContent = cdLeft > 0 ? `指点冷却 ${Math.ceil(cdLeft / 1000)}s` : '指 点';
-  }
-
-  const giftBtn = $('bondGiftPaintBtn');
-  if (giftBtn) {
-    const portraitCount = (player.inventory || []).reduce((acc, it) => (
-      it && it.id === 'portrait' && it.data && it.data.charId === cid ? acc + (Number(it.qty) || 0) : acc
-    ), 0);
-    giftBtn.disabled = !!battleActive();
-    giftBtn.textContent = portraitCount > 0 ? `赠 画(${portraitCount})` : '赠 画';
-  }
-
-  ['bondTransferBtn', 'bondStrategyBtn'].forEach(id => {
-    const el = $(id);
-    if (el) el.disabled = !!battleActive();
-  });
+  return `<div class="bond-char-card${isComp ? ' is-companion' : ''}" data-bond-card="${cid}">
+    <div class="bond-head">
+      <div class="bond-name">${escapeHtml(def.displayName || def.name)}</div>
+      ${isComp ? '<span class="bond-comp-tag">陪伴中</span>' : ''}
+      <div class="bond-bond">羁绊：<b>${fmtBondInt(bond)}</b></div>
+    </div>
+    <div class="bond-stat">根骨：<b>${fmtBondInt(getBondRoot(cid))}</b></div>
+    <div class="bond-stat">悟性：<b>${fmtBondInt(getBondComp(cid))}</b></div>
+    <div class="bond-stat">定力：<b>${fmtBondInt(getBondLuck(cid))}</b></div>
+    <div class="bond-stat">体魄：<b>${fmtBondInt(getBondCon(cid))}</b></div>
+    <div class="bond-stat">内力：<b>${fmtBondInt(getBondNeiLi(cid))}</b></div>
+    <div class="bond-stat">行动速度：<b>${fmtDecimal(Math.round((Number(getBondSpeed(cid)) || 0) * 100) / 100)}</b></div>
+    <div class="bond-stat">命中率：<b>${formatPercent(getBondAccuracy(cid))}</b></div>
+    <div class="bond-stat">闪避率：<b>${formatPercent(getBondEvasion(cid))}</b></div>
+    <div class="bond-divider"></div>
+    <div>${skillListHtml}</div>
+    <div class="bond-divider"></div>
+    <div class="bond-martial-grid">
+      <div class="bond-martial-col">
+        <div class="bond-stat">拳掌：<b>${fmtBondInt((Number(def.fist) || 0) + extraStats.fist)}</b></div>
+        <div class="bond-stat">剑法：<b>${fmtBondInt((Number(def.sword) || 0) + extraStats.sword)}</b></div>
+        <div class="bond-stat">刀法：<b>${fmtBondInt(getBondBlade(cid))}</b></div>
+      </div>
+      <div class="bond-martial-col">
+        <div class="bond-stat">长兵：<b>${fmtBondInt((Number(def.changbing) || 0) + extraStats.changbing)}</b></div>
+        <div class="bond-stat">奇门：<b>${fmtBondInt((Number(def.qimen) || 0) + extraStats.qimen)}</b></div>
+        <div class="bond-stat">暗器：<b>${fmtBondInt(getBondHidden(cid) + extraStats.hidden)}</b></div>
+      </div>
+    </div>
+    <div class="bond-divider"></div>
+    <div class="bond-note">${escapeHtml(noteText)}</div>
+    <div class="bond-btn-grid">
+      <button type="button" class="bond-spar-btn" data-bond-action="spar" data-bond-char="${cid}" ${(sparCd > 0 || busy) ? 'disabled' : ''}>${escapeHtml(sparText)}</button>
+      <button type="button" class="bond-spar-btn" data-bond-action="teach" data-bond-char="${cid}" ${(teachCd > 0 || busy) ? 'disabled' : ''}>${escapeHtml(teachText)}</button>
+      <button type="button" class="bond-spar-btn" data-bond-action="companion" data-bond-char="${cid}">${isComp ? '取消陪伴' : '设为陪伴'}</button>
+      <button type="button" class="bond-spar-btn" data-bond-action="transfer" data-bond-char="${cid}" ${busy ? 'disabled' : ''}>传 授</button>
+      <button type="button" class="bond-spar-btn" data-bond-action="strategy" data-bond-char="${cid}" ${busy ? 'disabled' : ''}>修行策略</button>
+      <button type="button" class="bond-spar-btn" data-bond-action="guide" data-bond-char="${cid}" ${(guideCd > 0 || busy) ? 'disabled' : ''}>${escapeHtml(guideText)}</button>
+      <button type="button" class="bond-spar-btn" data-bond-action="gift" data-bond-char="${cid}" ${busy ? 'disabled' : ''}>${escapeHtml(giftText)}</button>
+    </div>
+  </div>`;
 }
 
-const bondSparBtnEl = $('bondSparBtn');
-if (bondSparBtnEl) {
-  bondSparBtnEl.addEventListener('click', () => startBondSpar(selectedBondCharId));
+function renderBondPanel() {
+  const grid = $('bondCharsGrid');
+  if (!grid) return;
+  const unlocked = getUnlockedBondCharIds();
+  if (!unlocked.includes(selectedBondCharId)) {
+    selectedBondCharId = unlocked[0] || 'xiaPuying';
+  }
+  const activeCompanions = getActiveCompanionIds();
+  const maxSlots = typeof getMaxCompanionSlots === 'function' ? getMaxCompanionSlots() : 1;
+  const compEl = $('bc-companion');
+  if (compEl) {
+    const compNames = activeCompanions.map(id => getBondCharDef(id).name);
+    compEl.textContent = compNames.length
+      ? `${compNames.join('、')}（${compNames.length}/${maxSlots}）`
+      : `无（0/${maxSlots}）`;
+  }
+  const busy = !!battleActive();
+  const nextHtml = unlocked.map(cid => buildBondCharCardHtml(cid, activeCompanions, busy)).join('');
+  if (grid._lastHtml !== nextHtml) {
+    grid._lastHtml = nextHtml;
+    grid.innerHTML = nextHtml;
+  }
 }
 
-const bondCompanionBtnEl = $('bondCompanionBtn');
-if (bondCompanionBtnEl) {
-  bondCompanionBtnEl.addEventListener('click', () => {
-    const cid = selectedBondCharId;
-    const def = getBondCharDef(cid);
-    const ids = getActiveCompanionIds();
-    const maxSlots = typeof getMaxCompanionSlots === 'function' ? getMaxCompanionSlots() : 1;
-    const idx = ids.indexOf(cid);
-    if (idx >= 0) {
-      ids.splice(idx, 1);
-      player.companionIds = ids;
-      player.companionId = ids[0] || '';
-      showToast(`已取消${def.name}的陪伴`);
-    } else if (ids.length < maxSlots) {
-      ids.push(cid);
-      player.companionIds = ids;
-      player.companionId = ids[0] || '';
-      const b = ensureBondChar(cid);
-      b.lastCompanionBondAt = Date.now();
-      showToast(`${def.name}现在会陪着你一起行动了`);
-    } else if (maxSlots === 1) {
-      player.companionIds = [cid];
-      player.companionId = cid;
-      const b = ensureBondChar(cid);
-      b.lastCompanionBondAt = Date.now();
-      showToast(`已切换为${def.name}陪着你一起行动`);
-    } else {
-      showToast(`当前最多同时陪伴 ${maxSlots} 人，请先取消一位陪伴角色`);
-      return;
-    }
-    updateAttrUI();
-    renderBondPanel();
-    saveGame();
+const bondCharsGridEl = $('bondCharsGrid');
+if (bondCharsGridEl) {
+  bondCharsGridEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-bond-action]');
+    if (!btn || btn.disabled) return;
+    const action = btn.dataset.bondAction;
+    const cid = btn.dataset.bondChar;
+    if (!isBondCharId(cid)) return;
+    selectedBondCharId = cid;
+    if (action === 'spar') startBondSpar(cid);
+    else if (action === 'teach') bondTeach(null, cid);
+    else if (action === 'companion') toggleBondCompanion(cid);
+    else if (action === 'transfer') bondTransfer(cid);
+    else if (action === 'strategy') bondStrategy(cid);
+    else if (action === 'guide') bondGuide(cid);
+    else if (action === 'gift') bondGiftPaintings(cid);
   });
 }
 
@@ -3970,30 +4009,7 @@ function bondGiftPaintings(charId = selectedBondCharId) {
   saveGame();
 }
 
-const bondTeachBtnEl = $('bondTeachBtn');
-if (bondTeachBtnEl) {
-  bondTeachBtnEl.addEventListener('click', () => bondTeach(null, selectedBondCharId));
-}
-
-const bondTransferBtnEl = $('bondTransferBtn');
-if (bondTransferBtnEl) {
-  bondTransferBtnEl.addEventListener('click', () => bondTransfer(selectedBondCharId));
-}
-
-const bondStrategyBtnEl = $('bondStrategyBtn');
-if (bondStrategyBtnEl) {
-  bondStrategyBtnEl.addEventListener('click', () => bondStrategy(selectedBondCharId));
-}
-
-const bondGuideBtnEl = $('bondGuideBtn');
-if (bondGuideBtnEl) {
-  bondGuideBtnEl.addEventListener('click', () => bondGuide(selectedBondCharId));
-}
-
-const bondGiftPaintBtnEl = $('bondGiftPaintBtn');
-if (bondGiftPaintBtnEl) {
-  bondGiftPaintBtnEl.addEventListener('click', () => bondGiftPaintings(selectedBondCharId));
-}
+/* 羁绊角色按钮事件已统一由 #bondCharsGrid 事件委托处理 */
 
 /* ================= 羁绊陪伴事件 ================= */
 function getCompanionActiveActivities() {

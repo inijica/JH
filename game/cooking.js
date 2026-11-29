@@ -151,14 +151,14 @@ function pickRandomStockCounts(stock, pickCount) {
   return picked;
 }
 
-/* 烹饪品质公式：参考钓鱼品质结构并结合庖丁等级与悟性，避免滚雪球式指数膨胀 */
+/* 烹饪品质公式：与钓鱼公式一致（将渔者等级/定力替换为庖丁等级/悟性，并叠加庖丁/刀法/灶台加成） */
 function calcCookQuality(level, stoveBonus) {
   const L = Math.max(0, Number(level) || 0);
   const C = typeof getTotalComp === 'function' ? Math.max(0, Number(getTotalComp()) || 0) : 0;
-  const P = 0.03 * L + 0.08 * C;
+  const P = 0.03 * L + 0.001 * C;
   const R1p = Math.pow(Math.random(), 1.5) * 1.25;
   const R2p = Math.pow(Math.random(), 1.5) * 1.25;
-  const baodi = Math.max(0, 60 * (P - 0.4));
+  const baodi = Math.max(0, 70 * (P - 0.5));
   const E = 1 + 0.01 * L;
   const rawQ = (100 * R1p * (1 + R2p * P) + baodi) * E;
   const daoBonus = typeof getPaodingDaoCookBonus === 'function' ? getPaodingDaoCookBonus() : 0;
@@ -597,8 +597,8 @@ function finishCooking() {
       }
 
       addItem(outItemId, 1, itemData);
-      const qEffect = Math.max(0, quality * 0.35);
-      const exp = (16 + qEffect * 0.72) * (1 + qEffect * 0.001) * getPaodingExpMultiplier() * expMult;
+      const qEffect = Math.max(0, quality * 0.3);
+      const exp = (16 + qEffect * 0.75) * (1 + qEffect * 0.002) * getPaodingExpMultiplier() * expMult;
       results.push({ name: itemData.name, quality, exp });
 
       t.exp = (Number(t.exp) || 0) + exp;
