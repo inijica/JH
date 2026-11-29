@@ -17,7 +17,7 @@ function skillCardShell(s, bodyRows, unlockHtml) {
   const attrLabel = (s && (s.type === '外功' || s.type === '内功')) ? '根骨修炼加成' : '悟性修炼加成';
   return `<div class="skill-card">
     <div class="skill-card-name">${s.name}（${levelToChinese(lv)}重）</div>
-    <div class="skill-card-row">升级经验：<b>${Math.floor(s.exp || 0)} / ${Math.floor(need)}</b></div>
+    <div class="skill-card-row">升级经验：<b>${typeof fmtExpNum === 'function' ? fmtExpNum(s.exp || 0) : Math.floor(s.exp || 0)} / ${typeof fmtExpNum === 'function' ? fmtExpNum(need) : Math.floor(need)}</b></div>
     <div class="skill-card-row">难度系数：<b>${difficulty.toFixed(2)}</b>　经验需求倍率：<b>×${difficultyRate.toFixed(2)}</b></div>
     <div class="skill-card-row">见微知著：<b>${fmtBondStat(getJwzzTotal(s))}</b>　修炼要求减免：<b>${formatPercent(getJwzzRequirementReduction(s))}</b></div>
     <div class="skill-exp"><div class="skill-exp-fill" style="width:${Math.min(100, (s.exp || 0) / need * 100)}%"></div></div>
@@ -435,16 +435,18 @@ function buildFishingTechniqueCard() {
     { level: 5,   desc: '钓鱼品质固定 +10' },
     { level: 10,  desc: '定力 +2，钓鱼品质提升 10%' },
     { level: 20,  desc: '钓鱼品质固定 +35' },
-    { level: 30,  desc: '定力 +10，钓鱼品质再次提升 20%，钓鱼时间 -1s' },
+    { level: 30,  desc: '定力 +20，钓鱼品质再次提升 20%，钓鱼时间 -1s' },
     { level: 50,  desc: '每次钓鱼有 [渔者等级-20]% 概率双倍产出，钓鱼时间 -2s' },
-    { level: 70,  desc: '定力 +30，钓鱼品质再次提升 50%' },
+    { level: 70,  desc: '定力 +50，钓鱼品质再次提升 50%' },
     { level: 100, desc: '可以在钓鱼过程中进行别的行动，但是会降低 60% 的钓鱼读条速度（减算）' },
-    { level: 125, desc: '获得特质【沉渊】：敌人行动速度减少，减少值相当于渔者等级/100' }
+    { level: 125, desc: '获得特质【沉渊】：敌人行动速度减少，减少值相当于渔者等级/30' }
   ];
   const unlockHtml = unlocks.map(u => `<div class="unlock-item ${lv >= u.level ? 'unlocked' : ''}"><span class="unlock-lv">Lv.${u.level}</span><span class="unlock-desc">${u.desc}</span></div>`).join('');
+  const expStr = typeof fmtExpRound === 'function' ? fmtExpRound(skill.exp || 0) : Math.round(skill.exp || 0);
+  const needStr = typeof fmtExpRound === 'function' ? fmtExpRound(need) : Math.round(need);
   return `<div class="skill-card">
     <div class="skill-card-name">渔者（Lv.${lv}）</div>
-    <div class="skill-card-row">升级经验：<b>${Math.round(skill.exp || 0)} / ${Math.round(need)}</b></div>
+    <div class="skill-card-row">升级经验：<b>${expStr} / ${needStr}</b></div>
     <div class="skill-exp"><div class="skill-exp-fill" style="width:${Math.min(100, (skill.exp || 0) / need * 100)}%"></div></div>
     <div class="skill-train-meta">每级提升：钓鱼品质提升，钓鱼时间缩短　每2级定力 +1</div>
     <div class="skill-card-row">定力修炼加成：<b>${formatPercent(getFishingExpMultiplier())}</b></div>
@@ -462,15 +464,17 @@ function buildPaodingTechniqueCard() {
   const unlocks = [
     { level: 5,   desc: '烹饪品质固定 +10' },
     { level: 10,  desc: '烹饪品质 +5%，刀法 +5' },
-    { level: 25,  desc: '悟性 +6，刀法 +15，烹饪品质固定 +30' },
-    { level: 50,  desc: '悟性 +10，刀法 +25，烹饪品质 +20%，每次烹饪有 [庖丁等级-20]% 概率双倍产出' },
+    { level: 25,  desc: '悟性 +10，刀法 +35，烹饪品质固定 +30' },
+    { level: 50,  desc: '悟性 +25，刀法 +100，烹饪品质 +20%，每次烹饪有 [庖丁等级-20]% 概率双倍产出' },
     { level: 75,  desc: '烹饪品质固定 +100，烹饪品质 +35%' },
     { level: 100, desc: '获得特质【解牛】：战斗中每 2 秒给敌人叠加一层破绽，敌人每次受到伤害时消耗一层，造成（庖丁等级 × 体魄 / 10）的固定伤害' }
   ];
   const unlockHtml = unlocks.map(u => `<div class="unlock-item ${lv >= u.level ? 'unlocked' : ''}"><span class="unlock-lv">Lv.${u.level}</span><span class="unlock-desc">${u.desc}</span></div>`).join('');
+  const expStr = typeof fmtExpRound === 'function' ? fmtExpRound(skill.exp || 0) : Math.round(skill.exp || 0);
+  const needStr = typeof fmtExpRound === 'function' ? fmtExpRound(need) : Math.round(need);
   return `<div class="skill-card">
     <div class="skill-card-name">庖丁（Lv.${lv}）</div>
-    <div class="skill-card-row">升级经验：<b>${Math.round(skill.exp || 0)} / ${Math.round(need)}</b></div>
+    <div class="skill-card-row">升级经验：<b>${expStr} / ${needStr}</b></div>
     <div class="skill-exp"><div class="skill-exp-fill" style="width:${Math.min(100, (skill.exp || 0) / need * 100)}%"></div></div>
     <div class="skill-train-meta">每级提升：刀法 +1，烹饪品质提升　每2级悟性 +1</div>
     <div class="skill-card-row">悟性修炼加成：<b>${formatPercent(getPaodingExpMultiplier())}</b></div>
@@ -487,10 +491,10 @@ function buildFarmerTechniqueCard() {
   const need = getFarmerExpNeed(lv);
   const unlocks = [
     { level: 10,  desc: '基础收获时间 -30s，收获品质 +10%' },
-    { level: 25,  desc: '根骨 +10，收获品质 +20%' },
+    { level: 25,  desc: '根骨 +15，收获品质 +20%' },
     { level: 50,  desc: '基础收获时间 -90s，收获品质 +30%，每次收获有 [农夫等级-20]% 概率双倍产出' },
-    { level: 80,  desc: '根骨 +30，收获品质 +40%' },
-    { level: 100, desc: '根骨 +50，收获品质 +50%' },
+    { level: 80,  desc: '根骨 +50，收获品质 +40%' },
+    { level: 100, desc: '根骨 +100，收获品质 +50%' },
     { level: 125, desc: '获得特质【勤耕不辍】：见微知著获取速度提升 [10+农夫等级/5]%' }
   ];
   const unlockHtml = unlocks.map(u => `<div class="unlock-item ${lv >= u.level ? 'unlocked' : ''}"><span class="unlock-lv">Lv.${u.level}</span><span class="unlock-desc">${u.desc}</span></div>`).join('');
@@ -498,9 +502,11 @@ function buildFarmerTechniqueCard() {
   const durLabel = typeof fmtDurationCN === 'function'
     ? `${fmtDurationCN(Math.round(durSec))}（${durSec.toFixed(1).replace(/\.0$/, '')} 秒）`
     : `${durSec.toFixed(1).replace(/\.0$/, '')} 秒`;
+  const expStr = typeof fmtExpRound === 'function' ? fmtExpRound(skill.exp || 0) : Math.round(skill.exp || 0);
+  const needStr = typeof fmtExpRound === 'function' ? fmtExpRound(need) : Math.round(need);
   return `<div class="skill-card">
     <div class="skill-card-name">农夫（Lv.${lv}）</div>
-    <div class="skill-card-row">升级经验：<b>${Math.round(skill.exp || 0)} / ${Math.round(need)}</b></div>
+    <div class="skill-card-row">升级经验：<b>${expStr} / ${needStr}</b></div>
     <div class="skill-exp"><div class="skill-exp-fill" style="width:${Math.min(100, (skill.exp || 0) / need * 100)}%"></div></div>
     <div class="skill-train-meta">每级提升：收获品质提升，收获速度 +2%，收获时间减少　每2级根骨 +1</div>
     <div class="skill-card-row">根骨修炼加成：<b>${formatPercent(getFarmerExpMultiplier())}</b></div>
@@ -511,9 +517,49 @@ function buildFarmerTechniqueCard() {
   </div>`;
 }
 
+function buildDanshengTechniqueCard() {
+  if (typeof getDanshengTechnique !== 'function') return '';
+  const skill = getDanshengTechnique();
+  if (!skill) return '';
+  const lv = Math.max(0, Number(skill.level) || 0);
+  const need = getDanshengExpNeed(lv);
+  const unlocks = [
+    { level: 10,  desc: '悟性 +5，定力 +5，技艺升级经验需求减少 10%，神宁气静 +5' },
+    { level: 25,  desc: '悟性 +15，技艺经验获取提升 20%，技艺升级经验需求减少 10%，神宁气静 +5' },
+    { level: 50,  desc: '定力 +20，技艺经验获取提升 30%，技艺升级经验需求减少 20%，神宁气静 +10，可以同时选择两个陪伴角色' },
+    { level: 100, desc: '悟性 +25，定力 +25，技艺经验获取提升 50%，技艺升级经验需求减少 30%，神宁气静 +20' },
+    { level: 120, desc: '可以同时选择三个陪伴角色' }
+  ];
+  const unlockHtml = unlocks.map(u => `<div class="unlock-item ${lv >= u.level ? 'unlocked' : ''}"><span class="unlock-lv">Lv.${u.level}</span><span class="unlock-desc">${u.desc}</span></div>`).join('');
+  const expStr = typeof fmtExpRound === 'function' ? fmtExpRound(skill.exp || 0) : Math.round(skill.exp || 0);
+  const needStr = typeof fmtExpRound === 'function' ? fmtExpRound(need) : Math.round(need);
+  const techMult = typeof getDanshengTechExpMult === 'function' ? getDanshengTechExpMult(lv) : 1;
+  const durSec = typeof getPaintingDurationMs === 'function' ? getPaintingDurationMs(lv) / 1000 : 900;
+  const durLabel = typeof fmtDurationCN === 'function'
+    ? `${fmtDurationCN(Math.round(durSec))}`
+    : `${Math.round(durSec)} 秒`;
+  const paintCfgLabel = typeof getPaintingConfigSummary === 'function'
+    ? getPaintingConfigSummary()
+    : '尚未选定绘画对象 · 点击配置';
+  return `<div class="skill-card">
+    <div class="skill-card-name">丹生（Lv.${lv}）</div>
+    <div class="skill-card-row">升级经验：<b>${expStr} / ${needStr}</b></div>
+    <div class="skill-exp"><div class="skill-exp-fill" style="width:${Math.min(100, (skill.exp || 0) / need * 100)}%"></div></div>
+    <div class="skill-train-meta">每级提升：技艺经验获取 +2.5%（独立乘区），绘画速度 +1%　每2级悟性 +1</div>
+    <div class="skill-card-row">悟性修炼加成：<b>${formatPercent(getDanshengExpMultiplier())}</b></div>
+    <div class="skill-card-row">当前技艺经验独立倍率：<b>×${techMult.toFixed(2)}</b>　经验需求减免：<b>-${Math.round(getDanshengExpNeedReduction(lv) * 100)}%</b></div>
+    <div class="skill-card-row">当前绘画速度：<b>${100 + lv}%</b>（单幅耗时约 ${durLabel}）</div>
+    <button type="button" class="dansheng-paint-box" id="danshengPaintConfigBox" onclick="openPaintingConfigModal()">
+      <span class="dansheng-paint-box-title">绘 画 设 定</span>
+      <span class="dansheng-paint-box-val">${escapeHtml(paintCfgLabel)}</span>
+    </button>
+    <div class="skill-unlocks"><div class="unlock-title">突 破 节 点</div>${unlockHtml}</div>
+  </div>`;
+}
+
 function renderTechniques() {
   const el = $('technique-list');
   if (!el) return;
-  const html = buildFishingTechniqueCard() + buildPaodingTechniqueCard() + buildFarmerTechniqueCard();
+  const html = buildFishingTechniqueCard() + buildPaodingTechniqueCard() + buildFarmerTechniqueCard() + buildDanshengTechniqueCard();
   el.innerHTML = html || '<div class="tech-empty">尚未习得任何技艺</div>';
 }

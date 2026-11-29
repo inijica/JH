@@ -40,15 +40,16 @@ function getFarmerExpNeed(level) {
 function getFarmerRootBonus(level = getFarmerLevel()) {
   const lv = Math.max(0, Number(level) || 0);
   let bonus = Math.floor(lv / 2);
-  if (lv >= 25) bonus += 10;
-  if (lv >= 80) bonus += 30;
-  if (lv >= 100) bonus += 50;
+  if (lv >= 25) bonus += 15;
+  if (lv >= 80) bonus += 50;
+  if (lv >= 100) bonus += 100;
   return bonus;
 }
 
 function getFarmerExpMultiplier() {
   const root = typeof getTotalRoot === 'function' ? getTotalRoot() : (Number(player.root) || 0);
-  return 1 + root * 0.03;
+  const danshengMult = typeof getDanshengTechExpMult === 'function' ? getDanshengTechExpMult() : 1;
+  return (1 + root * 0.03) * danshengMult;
 }
 
 function getFarmerQualityFixed(level = getFarmerLevel()) {

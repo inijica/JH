@@ -24,6 +24,22 @@ function fmtBondStat(v) {
   return n.toString();
 }
 
+function fmtExpNum(n, isRate = false) {
+  const v = Number(n) || 0;
+  if (Math.abs(v) >= 1e8) {
+    return (v / 1e8).toFixed(2).replace(/\.?0+$/, '') + '亿';
+  }
+  return isRate ? v.toFixed(2) : Math.floor(v).toString();
+}
+
+function fmtExpRound(n) {
+  const v = Number(n) || 0;
+  if (Math.abs(v) >= 1e8) {
+    return (v / 1e8).toFixed(2).replace(/\.?0+$/, '') + '亿';
+  }
+  return Math.round(v).toString();
+}
+
 function levelToChinese(n) {
   const nums = ['零','一','二','三','四','五','六','七','八','九'];
   if (n < 10) return nums[n];
@@ -104,7 +120,7 @@ function splitDialogNotices(text) {
 
 const INTEL_RETAIN_MS = 60 * 60 * 1000;
 let intelLogs = [];
-/* 情报日志筛选：true 时只显示陪伴事件 */
+/* 情报日志筛选（已取消陪伴筛选，保留变量避免旧引用报错） */
 let intelOnlyCompanion = false;
 
 /* 丢弃超过一小时的情报，返回是否有条目被移除 */
@@ -129,22 +145,19 @@ function addIntel(text, cls = '', at, tag = '') {
 }
 
 function toggleIntelCompanionFilter() {
-  intelOnlyCompanion = !intelOnlyCompanion;
+  intelOnlyCompanion = false;
   renderIntel();
-  return intelOnlyCompanion;
+  return false;
 }
 
 function renderIntel() {
   const el = $('intelList');
   if (!el) return;
   pruneIntelLogs();
-  const filterBtn = $('intelCompanionFilter');
-  if (filterBtn) filterBtn.classList.toggle('active', intelOnlyCompanion);
-  const list = intelOnlyCompanion ? intelLogs.filter(l => l && l.tag === 'companion') : intelLogs;
+  intelOnlyCompanion = false;
+  const list = intelLogs;
   if (!list.length) {
-    el.innerHTML = intelOnlyCompanion
-      ? '<div class="intel-item" style="color:#a5a294;text-align:center;border:none">暂无陪伴事件</div>'
-      : '<div class="intel-item" style="color:#a5a294;text-align:center;border:none">暂无情报</div>';
+    el.innerHTML = '<div class="intel-item" style="color:#a5a294;text-align:center;border:none">暂无情报</div>';
   } else {
     el.innerHTML = list.map(l =>
       `<div class="intel-item ${l.cls}"><span class="intel-time">${l.time}</span>${escapeHtml(l.text)}</div>`

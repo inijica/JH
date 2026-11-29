@@ -10,7 +10,10 @@ const SKILL_REQUIREMENTS = {
   tanafa: { '内力': 15, '体魄': 4 },
   qingyuan: { '悟性': 8, '内力': 50 },
   huomai: { '内力': 100, '医术': 25 },
-  yuxu: { '悟性': 120, '定力': 120, '内力': 10000 }
+  yuxu: { '悟性': 120, '定力': 120, '内力': 10000 },
+  shanjun: { '刀法': 220, '悟性': 90, '内力': 3000 },
+  xiaozui: { '悟性': 100, '定力': 80, '内力': 3000 },
+  yinjian: { '根骨': 120, '定力': 90, '内力': 5000 }
 };
 const SKILL_TYPES = ['招式','轻功','外功','内功'];
 
@@ -31,7 +34,10 @@ const SKILL_DIFFICULTY = {
   tanafa: 1.25,
   qingyuan: 1.30,
   huomai: 1.35,
-  yuxu: 2.65
+  yuxu: 2.65,
+  shanjun: 2.20,
+  xiaozui: 2.15,
+  yinjian: 2.40
 };
 const SKILL_DEFAULT_DIFFICULTY = 1.00;
 
@@ -130,8 +136,8 @@ function getTrainingRequirementRatio(skill) {
 }
 function getSkillTrainingEfficiency(skill) {
   const base = getTrainingRequirementRatio(skill);
-  if (skill && skill.id === 'qingyuan' && typeof getBondValue === 'function' && getBondValue() >= 50) {
-    const bondChar = ensureBondChar();
+  if (skill && skill.id === 'qingyuan' && typeof getBondValue === 'function' && getBondValue('xiaPuying') >= 50) {
+    const bondChar = ensureBondChar('xiaPuying');
     return base + 0.05 * (Number(bondChar.levels.qingyuan) || 0);
   }
   /* 【庖丁】：庖丁刀法的修炼效率提升 庖丁等级% */
@@ -192,6 +198,7 @@ function startTraining(activity) {
     return;
   }
   if (getFishingLevel() < 100) cancelFishing();
+  if (typeof stopPainting === 'function') stopPainting(true);
   player.trainingActivity = activity;
   player.trainingInteractionEfficiency = TRAINING_ACTIVITY[activity].interactionEfficiency;
   player.trainingLastTick = Date.now();
@@ -242,11 +249,18 @@ function updateTrainingUI() {
   if (!status) return;
 
   const fishPlace = (typeof storyFlags !== 'undefined' && storyFlags.arrivedCapital) ? '城外钓鱼' : '溪边垂钓';
-  if (fishing.running && player.trainingActivity && getFishingLevel() >= 100) {
+  const isPainting = !!(typeof isPaintingActive === 'function' && isPaintingActive());
+  const paintDesc = isPainting && typeof getPaintingStatusText === 'function' ? getPaintingStatusText() : '';
+
+  if (fishing.running && isPainting && getFishingLevel() >= 100) {
+    status.textContent = `正在${fishPlace}……｜同时${paintDesc}`;
+  } else if (fishing.running && player.trainingActivity && getFishingLevel() >= 100) {
     const concurrentSkill = getTrainingSkillForActivity();
     status.textContent = `正在${fishPlace}……｜同时${concurrentSkill ? `进行${TRAINING_ACTIVITY[player.trainingActivity].label} · ${concurrentSkill.name}` : '进行其他行动'}`;
   } else if (fishing.running) {
     status.textContent = `正在${fishPlace}……`;
+  } else if (isPainting) {
+    status.textContent = paintDesc;
   } else {
     const skill = getTrainingSkillForActivity();
     if (!player.trainingActivity || !skill) {
@@ -259,14 +273,23 @@ function updateTrainingUI() {
         player.trainingInteractionEfficiency,
         player.trainingOtherBonus
       );
-      status.textContent = `正在${TRAINING_ACTIVITY[player.trainingActivity].label} · ${skill.name}（${skill.level}重）｜修炼效率 ${formatPercent(efficiency)}｜经验 ${Math.floor(skill.exp||0)} / ${Math.floor(need)}｜${rate.toFixed(2)} 经验/分钟`;
+      const expStr = typeof fmtExpNum === 'function' ? fmtExpNum(skill.exp || 0) : Math.floor(skill.exp || 0);
+      const needStr = typeof fmtExpNum === 'function' ? fmtExpNum(need) : Math.floor(need);
+      const rateStr = typeof fmtExpNum === 'function' ? fmtExpNum(rate, true) : rate.toFixed(2);
+      status.textContent = `正在${TRAINING_ACTIVITY[player.trainingActivity].label} · ${skill.name}（${skill.level}重）｜修炼效率 ${formatPercent(efficiency)}｜经验 ${expStr} / ${needStr}｜${rateStr} 经验/分钟`;
     }
   }
 
-  document.querySelectorAll('.training-actions button').forEach(b=>b.classList.toggle('active',
-    !!TRAINING_ACTIVITY[player.trainingActivity] &&
-    (b.id === TRAINING_ACTIVITY[player.trainingActivity].btnId ||
-      (player.trainingActivity === 'internal' && b.id === 'trainInternalCarriageBtn'))));
+  document.querySelectorAll('.training-actions button').forEach(b => {
+    if (b.id === 'capitalPaintBtn') {
+      b.classList.toggle('active', isPainting);
+      return;
+    }
+    b.classList.toggle('active',
+      !!TRAINING_ACTIVITY[player.trainingActivity] &&
+      (b.id === TRAINING_ACTIVITY[player.trainingActivity].btnId ||
+        (player.trainingActivity === 'internal' && b.id === 'trainInternalCarriageBtn')));
+  });
 }
 $('trainExternalBtn').addEventListener('click',()=>startTraining('external'));
 $('trainInternalBtn').addEventListener('click',()=>startTraining('internal'));

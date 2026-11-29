@@ -15,7 +15,7 @@ const JIUSI_SITUI_EVA = 0.05;
 /* 【流血】：每层每秒流失的气血 */
 const BLEED_DAMAGE_PER_STACK_PER_SEC = 2;
 /* 【诡异毒素】：每层每秒流失的气血（对超大型白衣怪人转为等量回血） */
-const WEIRD_POISON_PER_STACK_PER_SEC = 5;
+const WEIRD_POISON_PER_STACK_PER_SEC = 10;
 
 /* 战斗状态（唯一实例） */
 const battle = {
@@ -220,54 +220,72 @@ function buildPlayerFighter() {
   return f;
 }
 
-function buildBondCompanionFighter() {
-  const b = ensureBondChar();
-  const boost = 1 + getBondValue() * 0.001;
-  const fei = getFeishipoStats(b.levels.feishipo);
-  const qy = b.levels.qingyuan;
-  const con = getBondCon() * boost;
+function buildBondCompanionFighter(charId = BOND_SPAR_ID) {
+  const cid = charId || BOND_SPAR_ID;
+  const def = typeof getBondCharDef === 'function' ? getBondCharDef(cid) : BOND_CHAR;
+  const b = ensureBondChar(cid);
+  const boost = 1 + getBondValue(cid) * 0.001;
+  const qy = Number(b.levels.qingyuan) || 0;
+  const con = getBondCon(cid) * boost;
   const maxHp = Math.round(80 + con * 20);
-  const extraStats = getBondExtraMartialStats();
+  const extraStats = getBondExtraMartialStats(cid);
   const taiyiLv = Number(b.levels.taiyi) || 0;
   const lingxuLv = Number(b.levels.lingxu) || 0;
   const yuxuLv = Number(b.levels.yuxu) || 0;
   const shanjunLv = Number(b.levels.shanjun) || 0;
   const xiaozuiLv = Number(b.levels.xiaozui) || 0;
   const yinjianLv = Number(b.levels.yinjian) || 0;
-  const bondNeiLi = getBondNeiLi() * boost;
+  const bondNeiLi = getBondNeiLi(cid) * boost;
   const yuxuShieldAmt = typeof getYuxuShieldAmount === 'function' ? getYuxuShieldAmount(bondNeiLi, yuxuLv) : 0;
+  const defaultSkillId = (def && def.defaultAttackSkillId) || 'feishipo';
+  let defaultAttack;
+  if (defaultSkillId === 'shanjun') {
+    const sj = getShanjunStats(shanjunLv || 20);
+    defaultAttack = { name: '山君啸月', multiplier: sj.multiplier, hits: sj.hits, stat: 'blade' };
+  } else {
+    const fei = getFeishipoStats(Number(b.levels.feishipo) || 1);
+    defaultAttack = { name: '飞石破', multiplier: fei.multiplier, hits: fei.hits, stat: 'hidden' };
+  }
+  const accVal = typeof getBondAccuracy === 'function'
+    ? getBondAccuracy(cid)
+    : (0.9 + qy * 0.0075 + (extraStats.accuracy || 0));
+  const evaVal = typeof getBondEvasion === 'function'
+    ? getBondEvasion(cid)
+    : (0.10 + qy * 0.01 + (qy >= 25 ? 0.1 : 0) + (extraStats.evasion || 0));
   return {
-    uid: 'ally-bond-xiaPuying',
-    id: BOND_SPAR_ID,
-    name: BOND_CHAR.name,
+    uid: 'ally-bond-' + cid,
+    id: cid,
+    name: def.name,
     isCompanion: true,
+    isBondChar: true,
+    defaultSkillId,
     side: 'ally',
     hp: maxHp,
     maxHp,
     hpRegen: (Number(extraStats.hpRegen) || 0),
-    speed: getBondSpeed() * boost,
+    speed: getBondSpeed(cid) * boost,
     con,
     neiLi: bondNeiLi,
-    fist: (BOND_CHAR.fist + extraStats.fist) * boost,
-    blade: (BOND_CHAR.blade + extraStats.blade) * boost,
-    sword: (BOND_CHAR.sword + extraStats.sword) * boost,
-    changbing: (BOND_CHAR.changbing + extraStats.changbing) * boost,
-    qimen: (BOND_CHAR.qimen + extraStats.qimen) * boost,
-    hidden: (getBondHidden() + extraStats.hidden) * boost,
-    accuracy: 0.9 + qy * 0.0075 + (extraStats.accuracy || 0),
-    evasion: 0.10 + qy * 0.01 + (qy >= 25 ? 0.1 : 0) + (extraStats.evasion || 0),
-    root: getBondRoot() * boost,
-    comp: getBondComp() * boost,
-    luck: getBondLuck() * boost,
+    fist: ((Number(def.fist) || 0) + extraStats.fist) * boost,
+    blade: ((Number(def.blade) || 0) + extraStats.blade) * boost,
+    sword: ((Number(def.sword) || 0) + extraStats.sword) * boost,
+    changbing: ((Number(def.changbing) || 0) + extraStats.changbing) * boost,
+    qimen: ((Number(def.qimen) || 0) + extraStats.qimen) * boost,
+    hidden: (getBondHidden(cid) + extraStats.hidden) * boost,
+    accuracy: accVal,
+    evasion: evaVal,
+    root: getBondRoot(cid) * boost,
+    comp: getBondComp(cid) * boost,
+    luck: getBondLuck(cid) * boost,
     yijiPoints: (Number(extraStats.yijiPoints) || 0),
     xushiPoints: (Number(extraStats.xushiPoints) || 0),
     mianmianPoints: (Number(extraStats.mianmianPoints) || 0),
     shenningPoints: (Number(extraStats.shenningPoints) || 0),
     xiejinPoints: (Number(extraStats.xiejinPoints) || 0),
-    medicine: 0,
-    poison: 0,
-    attack: { name: '飞石破', multiplier: fei.multiplier, hits: fei.hits, stat: 'hidden' },
-    skills: getBondKnownSkillIds().map(id => `${getBondSkillName(id)}（${levelToChinese(b.levels[id])}重）`),
+    medicine: (Number(def.medicine) || 0) * boost,
+    poison: (Number(def.poison) || 0) * boost,
+    attack: defaultAttack,
+    skills: getBondKnownSkillIds(cid).map(id => `${getBondSkillName(id)}（${levelToChinese(b.levels[id])}重）`),
     memory: {},
     confused: false,
     qingyuanTrait: qy >= 100,
@@ -295,19 +313,23 @@ function buildBondCompanionFighter() {
   };
 }
 
-function buildCompanionFighters(excludeIds, withCompanion) {
-  /* 默认不随行出战：夏扑萤不会与玩家一同登台，仅在与李乾元的切磋中作为己方参战。 */
+function buildCompanionFighters(excludeIds, withCompanion = true) {
   if (!withCompanion) return [];
+  const ids = typeof getActiveCompanionIds === 'function' ? getActiveCompanionIds() : [BOND_SPAR_ID];
   const out = [];
-  if (!excludeIds || !excludeIds.includes(BOND_SPAR_ID)) out.push(buildBondCompanionFighter());
+  ids.forEach(cid => {
+    if (!cid) return;
+    if (excludeIds && excludeIds.includes(cid)) return;
+    out.push(buildBondCompanionFighter(cid));
+  });
   return out;
 }
 
 /* 150 羁绊解锁：与夏扑萤同阵营并肩作战时，双方闪避 +35%，玩家行动速度 += 夏扑萤行动速度/10 */
 function applyBondSameCampBonus(allies) {
-  if (getBondValue() < 150) return;
+  if (getBondValue('xiaPuying') < 150) return;
   const playerFighter = allies.find(f => f && f.isPlayer && f.hp > 0);
-  const companionFighter = allies.find(f => f && f.isCompanion && f.hp > 0);
+  const companionFighter = allies.find(f => f && f.id === 'xiaPuying' && f.hp > 0);
   if (!playerFighter || !companionFighter) return;
   if (!Array.isArray(battle.enemies) || !battle.enemies.some(f => f && f.hp > 0)) return;
   playerFighter.bondEvasionBonus = 0.35;
@@ -316,7 +338,7 @@ function applyBondSameCampBonus(allies) {
   playerFighter.speed = (Number(playerFighter.speed) || 0) + (Number(companionFighter.speed) || 0) / 10;
 }
 
-function buildAllyTeam(excludeIds, withCompanion) {
+function buildAllyTeam(excludeIds, withCompanion = true) {
   const allies = sealFighters('ally', [buildPlayerFighter(), ...buildCompanionFighters(excludeIds, withCompanion)]);
   applyBondSameCampBonus(allies);
   return allies;
@@ -1644,9 +1666,11 @@ function calcFighterAttackDamage(f, target, mult) {
 }
 
 function getBondCompanionSkillSpec(skillId, f) {
-  const b = typeof ensureBondChar === 'function' ? ensureBondChar() : null;
-  const lv = Number(b && b.levels && b.levels[skillId]) || 0;
-  if (skillId === 'zhenshan' && lv > 0) {
+  const charId = (f && f.isBondChar && f.id) ? f.id : BOND_SPAR_ID;
+  const sid = skillId || (f && f.defaultSkillId) || '';
+  const b = typeof ensureBondChar === 'function' ? ensureBondChar(charId) : null;
+  const lv = Number(b && b.levels && b.levels[sid]) || 0;
+  if (sid === 'zhenshan' && lv > 0) {
     const st = getWangbaStats(lv);
     return {
       id: 'zhenshan',
@@ -1658,7 +1682,7 @@ function getBondCompanionSkillSpec(skillId, f) {
       doubleHanShan: lv >= 100
     };
   }
-  if (skillId === 'jiusi' && lv > 0) {
+  if (sid === 'jiusi' && lv > 0) {
     const st = getJiusiStats(lv);
     return {
       id: 'jiusi',
@@ -1670,7 +1694,7 @@ function getBondCompanionSkillSpec(skillId, f) {
       siTui: true
     };
   }
-  if (skillId === 'paodingDao' && lv > 0) {
+  if (sid === 'paodingDao' && lv > 0) {
     const st = getPaodingDaoStats(lv);
     return {
       id: 'paodingDao',
@@ -1682,7 +1706,7 @@ function getBondCompanionSkillSpec(skillId, f) {
       ignoreDef: true
     };
   }
-  if (skillId === 'feishipo' && lv > 0) {
+  if (sid === 'feishipo' && lv > 0) {
     const st = getFeishipoStats(lv);
     return {
       id: 'feishipo',
@@ -1692,7 +1716,7 @@ function getBondCompanionSkillSpec(skillId, f) {
       stat: 'hidden'
     };
   }
-  if (skillId === 'taiyi' && lv > 0) {
+  if (sid === 'taiyi' && lv > 0) {
     const st = getTaiyiStats(lv);
     return {
       id: 'taiyi',
@@ -1703,7 +1727,7 @@ function getBondCompanionSkillSpec(skillId, f) {
       taiyiLevel: lv
     };
   }
-  if (skillId === 'shanjun' && lv > 0) {
+  if (sid === 'shanjun' && lv > 0) {
     const st = getShanjunStats(lv);
     return {
       id: 'shanjun',
@@ -1738,10 +1762,13 @@ function doCompanionAction(f, followUpSkillId = '') {
   }
 
   let chosenSkillId = followUpSkillId || '';
-  if (!chosenSkillId && f.id === BOND_SPAR_ID && player.bondStrategy && player.bondStrategy.enabled) {
-    chosenSkillId = tryBondLowHpStrategy(f)
-      || (typeof tryBondAllyLowHpStrategy === 'function' ? tryBondAllyLowHpStrategy(f) : '')
-      || resolveBondStrategySkill();
+  if (!chosenSkillId && (f.isBondChar || f.id === BOND_SPAR_ID)) {
+    const bStrat = typeof ensureBondStrategy === 'function' ? ensureBondStrategy(f.id) : player.bondStrategy;
+    if (bStrat && bStrat.enabled) {
+      chosenSkillId = tryBondLowHpStrategy(f)
+        || (typeof tryBondAllyLowHpStrategy === 'function' ? tryBondAllyLowHpStrategy(f) : '')
+        || resolveBondStrategySkill(f.id);
+    }
   }
   const spec = getBondCompanionSkillSpec(chosenSkillId, f);
   const compTaiyiLv = Number(spec.taiyiLevel || f.taiyiLevel) || 0;
@@ -1884,8 +1911,8 @@ function doCompanionAction(f, followUpSkillId = '') {
   }
 
   /* 500 羁绊效果：夏扑萤每次行动后立刻进行一次飞石破攻击 */
-  if (!followUpSkillId && !battle.over && f.hp > 0 && f.id === BOND_SPAR_ID &&
-      getBondValue() >= 500 && (battle.enemies || []).some(x => x && x.hp > 0)) {
+  if (!followUpSkillId && !battle.over && f.hp > 0 && f.id === 'xiaPuying' &&
+      getBondValue('xiaPuying') >= 500 && (battle.enemies || []).some(x => x && x.hp > 0)) {
     addLog(`【心有灵犀】${f.name}顺势再发一记【飞石破】！`, 'crit');
     doCompanionAction(f, 'feishipo');
   }
@@ -1921,8 +1948,8 @@ function winBattle() {
   if (battle.dreamId) {
     if (typeof handleDreamWin === 'function') handleDreamWin(battle.dreamId);
     battle.dreamId = '';
-  } else if (npcId === BOND_SPAR_ID) {
-    handleBondSparWin();
+  } else if (typeof isBondCharId === 'function' ? isBondCharId(npcId) : npcId === BOND_SPAR_ID) {
+    handleBondSparWin(npcId);
   } else if (npcId) {
     handleSparWin(npcId);
   }

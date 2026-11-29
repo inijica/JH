@@ -156,29 +156,11 @@ function makeDreamNpcEnemy(npcId) {
 }
 
 function makeGiantWhiteRobeEnemy() {
-  const base = typeof makeWhiteRobeEnemy === 'function' ? makeWhiteRobeEnemy(0) : null;
   const s = DREAM_DOG_STATS;
-  const bCon = base ? Number(base.con) : s.con * 1.2;
-  const bNeiLi = base ? Number(base.neiLi) : s.neiLi * 1.2;
-  const bRoot = base ? Number(base.root) : s.root * 1.2;
-  const bComp = base ? Number(base.comp) : s.comp * 1.2;
-  const bLuck = base ? Number(base.luck) : s.luck * 1.2;
-  const bSpeed = base ? Number(base.speed) : s.speed * 1.2;
-  const bFist = base ? Number(base.fist) : s.fist * 1.2;
-  const bBlade = base ? Number(base.blade) : s.blade * 1.2;
-  const bSword = base ? Number(base.sword) : s.sword * 1.2;
-  const bChangbing = base ? Number(base.changbing) : s.changbing * 1.2;
-  const bQimen = base ? Number(base.qimen) : s.qimen * 1.2;
-  const bHidden = base ? Number(base.hidden) : s.hidden * 1.2;
-  const bMed = base ? Number(base.medicine) : s.medicine * 1.2;
-  const bAcc = base ? Number(base.accuracy) : s.accuracy * 1.2;
-  const bEva = base ? Number(base.evasion) : s.evasion * 1.2;
-  const bAtk = base && base.attack
-    ? Object.assign({}, base.attack)
-    : { name: '白衣鬼爪', multiplier: s.attackMultiplier, hits: s.attackHits, stat: 'fist', bleed: true };
-
-  const M = 5;
-  const con = bCon * M;
+  const bAtk = { name: '白衣鬼爪', multiplier: s.attackMultiplier, hits: s.attackHits, stat: 'fist', bleed: true };
+  /* 合体白衣怪人：在原属性基础上整体提升 50% */
+  const M = 1.2 * 5 * 1.5;
+  const con = s.con * M;
   const maxHp = Math.round(80 + con * 20);
   return {
     name: '超大型白衣怪人',
@@ -186,21 +168,21 @@ function makeGiantWhiteRobeEnemy() {
     hp: maxHp,
     maxHp,
     atk: 0,
-    speed: 0.6,
+    speed: 0.6 * 1.5,
     con,
-    neiLi: 200,
-    root: bRoot * M,
-    comp: bComp * M,
-    luck: bLuck * M,
-    fist: bFist * M,
-    blade: bBlade * M,
-    sword: bSword * M,
-    changbing: bChangbing * M,
-    qimen: bQimen * M,
-    hidden: bHidden * M,
-    medicine: bMed * M,
-    accuracy: bAcc * 1.5,
-    evasion: bEva * 1.5,
+    neiLi: 200 * 1.5,
+    root: s.root * M,
+    comp: s.comp * M,
+    luck: s.luck * M,
+    fist: s.fist * M,
+    blade: s.blade * M,
+    sword: s.sword * M,
+    changbing: s.changbing * M,
+    qimen: s.qimen * M,
+    hidden: s.hidden * M,
+    medicine: s.medicine * M,
+    accuracy: s.accuracy * 1.2 * 1.5 * 1.5,
+    evasion: s.evasion * 1.2 * 1.5 * 1.5,
     attack: bAtk,
     skills: ['白衣鬼爪'],
     memory: {},
@@ -282,8 +264,7 @@ const DREAM_CHALLENGES = [
     lead: '白衣怪人莫名其妙地合体变成了一个超大型的白衣怪人.......',
     enemies: ['超大型白衣怪人'],
     mechanics: [
-      '超大型白衣怪人其余属性为白衣怪人 ×5，命中率 ×1.5，闪避率 ×1.5，行动速度 0.6，内力 200；招式与白衣怪人相同。',
-      '每秒给在场所有人（包括自己）叠加一层【诡异毒素】：每层每秒失去 5 点气血；作用在超大型白衣怪人身上时转变为每秒回复等量气血。'
+      '每秒给在场所有人（包括自己）叠加一层【诡异毒素】：每层每秒失去 10 点气血；作用在超大型白衣怪人身上时转变为每秒回复等量气血。'
     ],
     notes: [
       '陪伴角色会与你一同入梦参战。'
@@ -427,6 +408,7 @@ function startDreamBattle(challengeId) {
   capturePreBattleAction();
   cancelFishing();
   stopTraining();
+  if (typeof stopPainting === 'function') stopPainting(true);
   stopBattleEngine();
   battleRunning = false;
 
@@ -458,7 +440,15 @@ function startDreamBattle(challengeId) {
   if (Array.isArray(def.battleLines)) {
     def.battleLines.forEach(l => addLog(`【${l.speaker}】${l.text}`, ''));
   }
-  addLog(`【入梦】${BOND_CHAR.name}：『${player.gender === '女' ? '姐姐' : '哥哥'}，我也来！』`, '');
+  const compIds = typeof getActiveCompanionIds === 'function' ? getActiveCompanionIds() : [BOND_CHAR.id];
+  compIds.forEach(cid => {
+    const cDef = typeof getBondCharDef === 'function' ? getBondCharDef(cid) : BOND_CHAR;
+    if (!cDef) return;
+    const line = cid === 'xieXiaoju'
+      ? '嘿嘿，这种热闹可少不了我！'
+      : `${player.gender === '女' ? '姐姐' : '哥哥'}，我也来！`;
+    addLog(`【入梦】${cDef.name}：『${line}』`, '');
+  });
   addLog('（挑战中的敌人不会因胜负获得修行。）', '');
   renderBattleStructure();
   updateBattleUI();

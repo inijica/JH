@@ -84,9 +84,8 @@ function getCompanionFighter() {
 function allyBelowEventThreshold() {
   const pf = battleEventState.npcId === 'liQianyuan' ? playerFighter() : null;
   if (pf && pf.hp > 0 && pf.maxHp > 0 && pf.hp <= pf.maxHp * 0.6) return true;
-  const companion = getCompanionFighter();
-  return !!(companion && companion.hp > 0 && companion.maxHp > 0 &&
-    companion.hp <= companion.maxHp * 0.6);
+  return (battle.allies || []).some(f => f && (f.isCompanion || f.id === BOND_SPAR_ID) &&
+    f.hp > 0 && f.maxHp > 0 && f.hp <= f.maxHp * 0.6);
 }
 
 /* 由 battle.js 在每次行动结算后调用 */
@@ -272,10 +271,10 @@ function finishBattleEventPlayback() {
 
 /* ================= 白衣怪人剧情战事件 ================= */
 
-/* 白衣怪人：五狗屠龙阵的狗狗属性 ×1.2，招式效果相同，换个名字，且不带连携机制 */
+/* 白衣怪人：在原属性（五狗 ×1.2）基础上再提升 20%（即 ×1.44），招式效果相同且不带连携机制 */
 function makeWhiteRobeEnemy(index) {
   const s = DREAM_DOG_STATS;
-  const M = 1.2;
+  const M = 1.2 * 1.2;
   const con = s.con * M;
   const maxHp = Math.round(80 + con * 20);
   const suffix = ['壹', '贰', '叁', '肆', '伍', '陆', '柒'][index] || String(index + 1);

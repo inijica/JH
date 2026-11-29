@@ -54,7 +54,10 @@ function startFishing(plannedStartAt) {
     showToast('战斗中无法垂钓');
     return;
   }
-  if (getFishingLevel() < 100) stopTraining();
+  if (getFishingLevel() < 100) {
+    stopTraining();
+    if (typeof stopPainting === 'function') stopPainting();
+  }
 
   fishing.running = true;
   fishing.nextStartAt = 0;

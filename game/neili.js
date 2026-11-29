@@ -59,10 +59,12 @@ function getHuomaiRootBonus(level = getHuomaiLevel()) {
   return Math.floor(Math.max(0, level) / 5) * getPerLayerMult(getMartialSkillById('huomai'));
 }
 function getTotalMedicine() {
-  return (Number(player.medicine) || 0) + getHuomaiMedicineBonus();
+  return (Number(player.medicine) || 0) + getHuomaiMedicineBonus() +
+    (typeof getCompanionAttrBonus === 'function' ? getCompanionAttrBonus('medicine') : 0);
 }
 function getTotalPoison() {
-  return Number(player.poison) || 0;
+  return (Number(player.poison) || 0) +
+    (typeof getCompanionAttrBonus === 'function' ? getCompanionAttrBonus('poison') : 0);
 }
 function getHuomaiRatePerMin(level = getHuomaiLevel()) {
   if (level <= 0) return 0;
@@ -216,7 +218,10 @@ function getNeiLiBonus() {
   if (level >= 100) bonus += 500;
   return bonus * getPerLayerMult(getMartialSkillById('tanafa'));
 }
-function getTotalNeiLi() { return player.neiLi + getNeiLiBonus() + getJiusiNeiLiBonus() + getYinjianNeiLiBonus(); }
+function getTotalNeiLi() {
+  return player.neiLi + getNeiLiBonus() + getJiusiNeiLiBonus() + getYinjianNeiLiBonus() +
+    (typeof getCompanionAttrBonus === 'function' ? getCompanionAttrBonus('neiLi') : 0);
+}
 function getNeiLiDamageBonus() { return getTotalNeiLi() * 0.5; }
 function getNeiLiDR() { return getTotalNeiLi() * 0.5; }
 

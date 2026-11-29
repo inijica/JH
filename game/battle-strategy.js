@@ -43,9 +43,21 @@ function ensureStrategy() {
   return player.strategy;
 }
 
-function ensureBondStrategy() {
-  player.bondStrategy = normalizeStrategy(player.bondStrategy);
-  return player.bondStrategy;
+let activeBondStrategyCharId = 'xiaPuying';
+
+function ensureBondStrategy(charId = 'xiaPuying') {
+  const cid = charId || 'xiaPuying';
+  if (!player.bondStrategies || typeof player.bondStrategies !== 'object') {
+    player.bondStrategies = {};
+    if (player.bondStrategy && typeof player.bondStrategy === 'object') {
+      player.bondStrategies.xiaPuying = normalizeStrategy(player.bondStrategy);
+    }
+  }
+  player.bondStrategies[cid] = normalizeStrategy(player.bondStrategies[cid]);
+  if (cid === 'xiaPuying') {
+    player.bondStrategy = player.bondStrategies.xiaPuying;
+  }
+  return player.bondStrategies[cid];
 }
 
 function isPlayerSkillEquipped(skillId) {
@@ -77,8 +89,9 @@ function getBattleSkillOptions() {
   return opts;
 }
 
-function getBondBattleSkillOptions() {
-  const b = typeof ensureBondChar === 'function' ? ensureBondChar() : (player.bond || {});
+function getBondBattleSkillOptions(charId = 'xiaPuying') {
+  const cid = charId || 'xiaPuying';
+  const b = typeof ensureBondChar === 'function' ? ensureBondChar(cid) : (player.bond || {});
   const levels = (b && b.levels) || {};
   const opts = [];
   if ((Number(levels.zhenshan) || 0) > 0) opts.push({ id: 'zhenshan', name: '震山拳' });
@@ -92,11 +105,19 @@ function getBondBattleSkillOptions() {
 
 function initBattleStrategy() {
   ensureStrategy();
-  ensureBondStrategy();
+  ensureBondStrategy('xiaPuying');
   battle.strategyCursor = 0;
   battle.strategyRemaining = player.strategy.rounds.map(r => r.maxUses);
+  battle.bondStrategyCursors = {};
+  battle.bondStrategyRemainings = {};
+  const ids = typeof getUnlockedBondCharIds === 'function' ? getUnlockedBondCharIds() : ['xiaPuying'];
+  ids.forEach(cid => {
+    const bs = ensureBondStrategy(cid);
+    battle.bondStrategyCursors[cid] = 0;
+    battle.bondStrategyRemainings[cid] = bs.rounds.map(r => r.maxUses);
+  });
   battle.bondStrategyCursor = 0;
-  battle.bondStrategyRemaining = player.bondStrategy.rounds.map(r => r.maxUses);
+  battle.bondStrategyRemaining = ensureBondStrategy('xiaPuying').rounds.map(r => r.maxUses);
   /* 每场战斗开始时重置开场效果与自动叠层计时 */
   battle.startEffectsDone = false;
   battle.lastHanShanAt = typeof getGameClockMs === 'function' ? getGameClockMs() : Date.now();
@@ -202,20 +223,22 @@ function tryAllyLowHpStrategy() {
 }
 
 function tryBondLowHpStrategy(f) {
-  const s = ensureBondStrategy();
+  const cid = (f && f.id) || 'xiaPuying';
+  const s = ensureBondStrategy(cid);
   if (!s.enabled) return '';
   if (!s.lowHp || !s.lowHp.skillId) return '';
   if (!f || f.maxHp <= 0) return '';
   const pct = f.hp / f.maxHp * 100;
   if (pct > s.lowHp.threshold) return '';
-  const opt = getBondBattleSkillOptions().find(o => o.id === s.lowHp.skillId);
+  const opt = getBondBattleSkillOptions(cid).find(o => o.id === s.lowHp.skillId);
   if (!opt) return '';
   addLog(`【羁绊战斗策略】${f.name}气血过低，立刻施展${opt.name}！`, 'crit');
   return opt.id;
 }
 
 function tryBondAllyLowHpStrategy(f) {
-  const s = ensureBondStrategy();
+  const cid = (f && f.id) || 'xiaPuying';
+  const s = ensureBondStrategy(cid);
   if (!s.enabled) return '';
   if (!s.allyLowHp || !s.allyLowHp.skillId) return '';
   if (!f || f.hp <= 0) return '';
@@ -224,7 +247,7 @@ function tryBondAllyLowHpStrategy(f) {
     .sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp));
   if (!injured.length) return '';
   const targetAlly = injured[0];
-  const opt = getBondBattleSkillOptions().find(o => o.id === s.allyLowHp.skillId);
+  const opt = getBondBattleSkillOptions(cid).find(o => o.id === s.allyLowHp.skillId);
   if (!opt) return '';
   const label = targetAlly.isPlayer ? '你' : `同伴${targetAlly.name}`;
   addLog(`【羁绊战斗策略】${label}气血过低，${f.name}立刻施展${opt.name}！`, 'crit');
@@ -254,25 +277,30 @@ function resolveStrategySkill() {
   return '';
 }
 
-function resolveBondStrategySkill() {
-  const s = ensureBondStrategy();
+function resolveBondStrategySkill(charId = 'xiaPuying') {
+  const cid = charId || 'xiaPuying';
+  const s = ensureBondStrategy(cid);
   if (!s.enabled) return '';
   const rounds = s.rounds;
   const n = rounds.length;
   if (!n) return '';
-  if (!Array.isArray(battle.bondStrategyRemaining) || battle.bondStrategyRemaining.length !== n) {
-    battle.bondStrategyRemaining = rounds.map(r => r.maxUses);
+  if (!battle.bondStrategyCursors || typeof battle.bondStrategyCursors !== 'object') battle.bondStrategyCursors = {};
+  if (!battle.bondStrategyRemainings || typeof battle.bondStrategyRemainings !== 'object') battle.bondStrategyRemainings = {};
+  if (!Array.isArray(battle.bondStrategyRemainings[cid]) || battle.bondStrategyRemainings[cid].length !== n) {
+    battle.bondStrategyRemainings[cid] = rounds.map(r => r.maxUses);
   }
+  if (!Number.isFinite(Number(battle.bondStrategyCursors[cid]))) battle.bondStrategyCursors[cid] = 0;
+  const remArr = battle.bondStrategyRemainings[cid];
   for (let step = 0; step < n; step++) {
-    const idx = battle.bondStrategyCursor % n;
+    const idx = battle.bondStrategyCursors[cid] % n;
     const r = rounds[idx];
-    const rem = battle.bondStrategyRemaining[idx];
+    const rem = remArr[idx];
     if (r && r.skillId && rem !== 0) {
-      if (rem > 0) battle.bondStrategyRemaining[idx] = rem - 1;
-      battle.bondStrategyCursor = (battle.bondStrategyCursor + 1) % n;
+      if (rem > 0) remArr[idx] = rem - 1;
+      battle.bondStrategyCursors[cid] = (battle.bondStrategyCursors[cid] + 1) % n;
       return r.skillId;
     }
-    battle.bondStrategyCursor = (battle.bondStrategyCursor + 1) % n;
+    battle.bondStrategyCursors[cid] = (battle.bondStrategyCursors[cid] + 1) % n;
   }
   return '';
 }
@@ -373,10 +401,26 @@ function saveStrategyFromUI() {
 }
 
 function renderBondBattleStrategyUI() {
-  const s = ensureBondStrategy();
+  const unlocked = typeof getUnlockedBondCharIds === 'function' ? getUnlockedBondCharIds() : ['xiaPuying'];
+  if (!unlocked.includes(activeBondStrategyCharId)) activeBondStrategyCharId = unlocked[0] || 'xiaPuying';
+  const charRow = $('bondBattleStrategyCharRow');
+  const charSel = $('bondBattleStrategyCharSelect');
+  if (charRow && charSel) {
+    charRow.style.display = unlocked.length > 1 ? '' : 'none';
+    charSel.innerHTML = unlocked.map(cid => {
+      const def = typeof getBondCharDef === 'function' ? getBondCharDef(cid) : BOND_CHAR;
+      return `<option value="${cid}" ${cid === activeBondStrategyCharId ? 'selected' : ''}>${def ? def.name : cid}</option>`;
+    }).join('');
+    charSel.onchange = () => {
+      activeBondStrategyCharId = charSel.value || 'xiaPuying';
+      renderBondBattleStrategyUI();
+    };
+  }
+  const cid = activeBondStrategyCharId;
+  const s = ensureBondStrategy(cid);
   const enableEl = $('bondBattleStrategyEnable');
   if (enableEl) enableEl.checked = !!s.enabled;
-  const opts = getBondBattleSkillOptions();
+  const opts = getBondBattleSkillOptions(cid);
   const roundsEl = $('bondBattleStrategyRounds');
   if (roundsEl) {
     roundsEl.innerHTML = s.rounds.map((r, i) => {
@@ -411,8 +455,10 @@ function renderBondBattleStrategyUI() {
   }
 }
 
-function openBondBattleStrategy() {
-  ensureBondStrategy();
+function openBondBattleStrategy(charId) {
+  if (charId) activeBondStrategyCharId = charId;
+  else if (typeof selectedBondCharId === 'string' && selectedBondCharId) activeBondStrategyCharId = selectedBondCharId;
+  ensureBondStrategy(activeBondStrategyCharId);
   renderBondBattleStrategyUI();
   const ov = $('bondBattleStrategyOverlay');
   if (ov) ov.classList.add('show');
@@ -424,7 +470,8 @@ function closeBondBattleStrategy() {
 }
 
 function saveBondBattleStrategyFromUI() {
-  const s = ensureBondStrategy();
+  const cid = activeBondStrategyCharId || 'xiaPuying';
+  const s = ensureBondStrategy(cid);
   const enableEl = $('bondBattleStrategyEnable');
   s.enabled = !!(enableEl && enableEl.checked);
   const roundsEl = $('bondBattleStrategyRounds');
@@ -460,9 +507,16 @@ function saveBondBattleStrategyFromUI() {
   const allySkillEl = $('bondBattleStrategyAllyLowHpSkill');
   if (allySkillEl) s.allyLowHp.skillId = allySkillEl.value;
 
-  battle.bondStrategyCursor = 0;
-  battle.bondStrategyRemaining = s.rounds.map(r => r.maxUses);
+  if (!battle.bondStrategyCursors || typeof battle.bondStrategyCursors !== 'object') battle.bondStrategyCursors = {};
+  if (!battle.bondStrategyRemainings || typeof battle.bondStrategyRemainings !== 'object') battle.bondStrategyRemainings = {};
+  battle.bondStrategyCursors[cid] = 0;
+  battle.bondStrategyRemainings[cid] = s.rounds.map(r => r.maxUses);
+  if (cid === 'xiaPuying') {
+    battle.bondStrategyCursor = 0;
+    battle.bondStrategyRemaining = s.rounds.map(r => r.maxUses);
+  }
   saveGame();
-  showToast('羁绊角色战斗策略已保存');
+  const def = typeof getBondCharDef === 'function' ? getBondCharDef(cid) : BOND_CHAR;
+  showToast(`${def ? def.name : '羁绊角色'}战斗策略已保存`);
   closeBondBattleStrategy();
 }

@@ -33,12 +33,12 @@ function getBaseMartialSum() {
        + (Number(player.hidden) || 0);
 }
 
-/* 每重收益倍率：随见微知著增长，封顶 ×101。
+/* 每重收益倍率：随见微知著增长（效果降低 25%，封顶 ×76）。
    注意：此倍率只作用于“逐重线性收益”，突破节点收益不再乘它。 */
 function getPerLayerMult(skill) {
   const jwzz = getJwzzTotal(skill);
-  const raw = 1 + jwzz * 0.000001 + Math.pow(jwzz, 0.25) * 0.2;
-  const capped = Math.min(raw, 101);
+  const rawBonus = (jwzz * 0.000001 + Math.pow(jwzz, 0.25) * 0.2) * 0.75;
+  const capped = Math.min(1 + rawBonus, 76);
   if (skill && skill.type === '轻功') {
     return 1 + (capped - 1) * 0.7;
   }
@@ -90,8 +90,9 @@ function getWangbaRootBonus(level) {
 function getTotalRoot() {
   const farmerRoot = typeof getFarmerRootBonus === 'function' ? getFarmerRootBonus() : 0;
   const yinjianRoot = typeof getYinjianRootBonus === 'function' ? getYinjianRootBonus() : 0;
+  const compBonus = typeof getCompanionAttrBonus === 'function' ? getCompanionAttrBonus('root') : 0;
   return player.root + getWangbaRootBonus(getWangbaLevel()) + getQiangshenRootBonus(getQiangshenLevel()) +
-    getFeishipoRootBonus() + getHuomaiRootBonus() + farmerRoot + yinjianRoot;
+    getFeishipoRootBonus() + getHuomaiRootBonus() + farmerRoot + yinjianRoot + compBonus;
 }
 
 function getFistBonus() {
@@ -100,9 +101,15 @@ function getFistBonus() {
   if (level >= 100) bonus += 1000;
   return bonus;
 }
-function getTotalFist() { return player.fist + getFistBonus(); }
-function getTotalChangbing() { return Number(player.changbing) || 0; }
-function getTotalQimen() { return Number(player.qimen) || 0; }
+function getTotalFist() {
+  return player.fist + getFistBonus() + (typeof getCompanionAttrBonus === 'function' ? getCompanionAttrBonus('fist') : 0);
+}
+function getTotalChangbing() {
+  return (Number(player.changbing) || 0) + (typeof getCompanionAttrBonus === 'function' ? getCompanionAttrBonus('changbing') : 0);
+}
+function getTotalQimen() {
+  return (Number(player.qimen) || 0) + (typeof getCompanionAttrBonus === 'function' ? getCompanionAttrBonus('qimen') : 0);
+}
 
 /* ========== 九思剑法 ========== */
 const JIUSI_UNLOCKS = [
@@ -164,7 +171,8 @@ function getJiusiShenningBonus(level = getJiusiLevel()) {
 }
 
 function getTotalSword() {
-  return (Number(player.sword) || 0) + getJiusiSwordBonus() + getTaiyiSwordBonus();
+  return (Number(player.sword) || 0) + getJiusiSwordBonus() + getTaiyiSwordBonus() +
+    (typeof getCompanionAttrBonus === 'function' ? getCompanionAttrBonus('sword') : 0);
 }
 
 /* 九思剑法伤害：剑法属性，【思进】在【思退】满 9 层后触发，九思剑法伤害 +45%，反击伤害 +100% */
@@ -459,11 +467,12 @@ function getFeishipoDaxueSlowdown(level = getFeishipoLevel()) {
    注意：这里必须用 getBondOwnHidden() 而非 getBondHidden()，
    因为 getBondHidden() 依赖 getTotalHidden()，反向依赖会形成递归 */
 function getBondHiddenPlayerBonus() {
-  if (typeof getBondValue !== 'function' || getBondValue() < 20) return 0;
-  return getBondOwnHidden() / 10;
+  if (typeof getBondValue !== 'function' || getBondValue('xiaPuying') < 20) return 0;
+  return getBondOwnHidden('xiaPuying') / 10;
 }
 function getTotalHidden() {
-  return (Number(player.hidden) || 0) + getFeishipoHiddenBonus() + getBondHiddenPlayerBonus();
+  return (Number(player.hidden) || 0) + getFeishipoHiddenBonus() + getBondHiddenPlayerBonus() +
+    (typeof getCompanionAttrBonus === 'function' ? getCompanionAttrBonus('hidden') : 0);
 }
 
 /* 新增：获取敌方全部武学中的最高值作为防御基准 */
@@ -533,7 +542,8 @@ function getTotalCon() {
   const wbLevel = getWangbaLevel();
   const yuxuCon = typeof getYuxuConBonus === 'function' ? getYuxuConBonus() : 0;
   const yinjianCon = typeof getYinjianConBonus === 'function' ? getYinjianConBonus() : 0;
-  let base = player.constitution + getQiangshenConBonus(qsLevel) + getWangbaConBonus(wbLevel) + getFeishipoConBonus() + getPaodingDaoConBonus() + yuxuCon + yinjianCon;
+  const compCon = typeof getCompanionAttrBonus === 'function' ? getCompanionAttrBonus('con') : 0;
+  let base = player.constitution + getQiangshenConBonus(qsLevel) + getWangbaConBonus(wbLevel) + getFeishipoConBonus() + getPaodingDaoConBonus() + yuxuCon + yinjianCon + compCon;
   if (qsLevel >= 100) base = base * 1.2;
   return base;
 }
@@ -794,7 +804,8 @@ function getXushiRate(enemyValue = 0) {
 
 function getShenningPoints() {
   const yinjianShenning = typeof getYinjianShenningBonus === 'function' ? getYinjianShenningBonus() : 0;
-  return Math.max(0, getTotalLuck() * 0.5 + getJiusiShenningBonus() + yinjianShenning);
+  const danshengShenning = typeof getDanshengShenningBonus === 'function' ? getDanshengShenningBonus() : 0;
+  return Math.max(0, getTotalLuck() * 0.5 + getJiusiShenningBonus() + yinjianShenning + danshengShenning);
 }
 function getShenningOverflow(enemyValue = 0, myPoints = getShenningPoints()) {
   return Math.max(0, (Number(myPoints) || 0) - (Number(enemyValue) || 0) / 2);

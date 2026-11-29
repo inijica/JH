@@ -1605,6 +1605,7 @@ ${storyFlags.farewellDaifuJinzhen ? '（定力 +1，医术 +20，学会了特技
     onEnd: () => {
       if (!storyFlags.xieXiaojuDone) {
         storyFlags.xieXiaojuDone = true;
+        storyFlags.xieXiaojuMisunderstand = true;
         player.bondXieXiaoju = (Number(player.bondXieXiaoju) || 0) + 30;
         updateCapitalNpcs();
         saveGame();
@@ -1628,6 +1629,7 @@ ${storyFlags.farewellDaifuJinzhen ? '（定力 +1，医术 +20，学会了特技
     onEnd: () => {
       if (!storyFlags.xieXiaojuDone) {
         storyFlags.xieXiaojuDone = true;
+        storyFlags.xieXiaojuMisunderstand = false;
         player.luck = (Number(player.luck) || 0) + 5;
         updateAttrUI();
         updateCapitalNpcs();
@@ -1635,6 +1637,233 @@ ${storyFlags.farewellDaifuJinzhen ? '（定力 +1，医术 +20，学会了特技
         showToast('定力+5');
       }
     }
+  },
+  capitalPeiXieTalk: {
+    speaker: '裴 文 秀',
+    text: () => `“啊，兄长——”
+这日，你刚走出房间，便被在院子里扫落叶的裴文秀喊住。
+“昨日睡得可还安稳？”
+她微微笑道，随即又有些局促地缓缓开口。
+“唔...小菊性格顽劣，却是文秀的好友，昨日之事，还望兄长不要太过怪罪她.......”
+“别看她那样，却是京城里数一数二的丹青大家哦，就连父亲都曾赞誉过她的画技呢。”`,
+    options: [
+      { label: '那怎么沦落到在街头行窃了？', next: 'capitalPeiXieTalk2' }
+    ]
+  },
+  capitalPeiXieTalk2: {
+    speaker: '裴 文 秀',
+    text: () => `闻言，裴文秀的小脸一红，有些为难地开口道。
+“咳嗯......小菊虽然画技绝伦，但是却......只画......那个.......”`,
+    options: [
+      { label: '哪个？', next: 'capitalPeiXieTalk3' }
+    ]
+  },
+  capitalPeiXieTalk3: {
+    speaker: '裴 文 秀',
+    text: () => `“......春宫图。”
+“.....”
+见你一脸无语，裴文秀尴尬地咳嗽两声，接着道。
+“饶是如此也就算了，她还只画男子的春宫图.......被城里的那些画士和儒生们抨击，说是不合礼教。”
+“原本还有些千金小姐会偷偷买她的画，但是自不久前出了那档子事后.......”`,
+    options: [
+      { label: '什么事？', next: 'capitalPeiXieTalk4' }
+    ]
+  },
+  capitalPeiXieTalk4: {
+    speaker: '裴 文 秀',
+    text: () => `“.....”
+裴文秀踌躇了一会，缓缓道。
+“顾家二小姐出嫁以后，私藏的小菊画作被婆家人发现，被......被.....活生生打死了。”`,
+    options: [
+      { label: '就因为几幅画，便要夺人性命？！简直荒唐！', next: 'capitalPeiXieTalk5' }
+    ]
+  },
+  capitalPeiXieTalk5: {
+    speaker: '裴 文 秀',
+    text: () => {
+      const branchText = storyFlags.xieXiaojuMisunderstand
+        ? `言罢，裴文秀莞尔一笑。
+“兄长先前既有心护着她，日后便也拜托兄长帮我盯紧着些了，若是她再行此等不轨之事，你狠狠打她屁股便是。”`
+        : `言罢，裴文秀莞尔一笑。
+“不过我昨日才狠狠收拾了她一顿，想来她也不敢再行此等不轨之事了。”
+她的笑容令人如沐春风，可一想到昨天谢小菊那杀猪般的嚎叫，你又不禁有些不寒而栗。`;
+      return `“虽然听起来荒唐，但这样的事在京城却算不上少。”
+“只不过因为牵扯到了小菊，才传得沸沸扬扬。”
+裴文秀叹了口气。
+“我的老师曾经说过，为天子者，上承天道，下抚万民，当有如沧海纳百川、青天覆万物之胸襟。”
+“可在这天子脚下，却是比何处都来得封闭狭隘。”
+她摇摇头，接着道。
+“自那以后，便再也没人敢买小菊的画，就连那些卖笔墨纸砚的铺子也都谢绝她入内。”
+“我想她会向兄长行窃，或许也有泄愤之意吧。”
+“但不管怎么说，错，便是错了。”
+${branchText}
+“唔....”
+裴文秀张了张嘴，似乎还想说些什么，半晌后却又憋了回去。
+“算啦，兄长你若有心学画，倒是可以去向小菊请教一二，如此一来，她或许也能安分些吧。”`;
+    },
+    options: [],
+    onEnd: () => {
+      if (!storyFlags.capitalPeiXieTalkDone) {
+        storyFlags.capitalPeiXieTalkDone = true;
+        const branchGain = storyFlags.xieXiaojuMisunderstand ? 20 : 10;
+        const totalGain = branchGain + 10;
+        player.bondPeiWenxiu = (Number(player.bondPeiWenxiu) || 0) + totalGain;
+        updateCapitalNpcs();
+        saveGame();
+        showToast(`裴文秀羁绊+${totalGain}`);
+      }
+    }
+  },
+  tianjieXieXiaojuMenu: {
+    speaker: '谢 小 菊',
+    text: () => `“嗯？是你呀，怎么啦，有什么事吗？”
+你找到她时，她正悠哉悠哉地坐在木箱上，叼着草根，百无聊赖地嚼嚼嚼。`,
+    options: [
+      { label: '聊天', next: () => (storyFlags.xieChatStoryDone ? 'xieChatRepeat' : 'xieChatFirst1') },
+      { label: '学画', action: 'xieLearnPaint' },
+      { label: '离开', action: 'leave' }
+    ]
+  },
+  xieChatFirst1: {
+    speaker: '谢 小 菊',
+    text: () => `“....哈？聊天？”
+她有些讶异地瞥了你一眼，随即嘿嘿笑道。
+“倒不是讨厌和你聊天。”
+“但可惜啦，我这却是没什么话料。”`,
+    options: [
+      { label: '文秀和我说了你的事', next: 'xieChatFirst2' }
+    ]
+  },
+  xieChatFirst2: {
+    speaker: '谢 小 菊',
+    text: () => `“........”
+她愣了一会，随即瞪大了眼睛。
+“哇！那贼婆娘，怎么把别人的私事到处说！”
+谢小菊气鼓鼓地吐出草根，抱着胸道。
+“我的事没什么好说的啦——”`,
+    options: [
+      { label: '想知道那件事的后续', next: 'xieChatFirst3' }
+    ]
+  },
+  xieChatFirst3: {
+    speaker: '谢 小 菊',
+    text: () => `“.......她没跟你说后面发生的事？”
+谢小菊有些疑惑地眨了眨眼。
+“你当真想知道？”`,
+    options: [
+      { label: '想', next: 'xieChatFirst4' },
+      { label: '不想', next: 'xieChatRefuse' }
+    ]
+  },
+  xieChatRefuse: {
+    speaker: '谢 小 菊',
+    text: () => `“切，吊人胃口。”
+她翻了个白眼，重新叼起一根草根。`,
+    options: []
+  },
+  xieChatFirst4: {
+    speaker: '谢 小 菊',
+    text: () => `“.......”
+她踌躇片刻，缓缓道。
+“......顾家二小姐死后不久，京城下了一场很大的雨。”
+“那一晚，顾家的大小姐——也就是顾衔蝉，一个人提着剑，去了陆家。”
+谢小菊顿了顿，声音压低了几分。
+“听说她什么废话也没说，从前院一路走到后堂，把陆家上下打死妹妹的那几个禽兽，全都斩了个干净。”
+“陆家请来的护院和官差，没一个拦得住她。”
+“天亮之后，满院子都是血水混着雨水，陆家从此在京城彻底绝了户。”
+她叹了口气，眼神里难得少了几分顽劣，多了几分唏嘘。
+“官府后来也没敢真把顾衔蝉怎么样，只草草结了案。可二小姐终究是回不来了。”
+“你说，这世道是不是很没意思？”`,
+    options: [],
+    onEnd: () => {
+      if (!storyFlags.xieChatStoryDone) {
+        storyFlags.xieChatStoryDone = true;
+        player.bondXieXiaoju = (Number(player.bondXieXiaoju) || 0) + 20;
+        player.bondGuXianchan = (Number(player.bondGuXianchan) || 0) + 30;
+        if (typeof renderBondPanel === 'function') renderBondPanel();
+        saveGame();
+        showToast('谢小菊羁绊+20');
+        setTimeout(() => showToast('顾衔蝉羁绊+30'), 1400);
+      }
+    }
+  },
+  xieChatRepeat: {
+    speaker: '谢 小 菊',
+    text: () => `“干嘛？”
+她眼皮耷拉。
+“又要聊天？不要不要，我最讨厌聊天了，你去找别人嘛。”`,
+    options: []
+  },
+  xieLearnPaint1: {
+    speaker: '谢 小 菊',
+    text: () => `“哦？你想跟我学画？”
+谢小菊眼睛一亮，从木箱上跳了下来，围着你转了两圈，笑嘻嘻道。
+“眼光不错嘛！本姑娘的丹青手艺，在这京城里可是独一份的！”
+“说吧，你想先学画什么？”`,
+    options: [
+      { label: '想学画人物', next: 'xieLearnPaintPortrait' },
+      {
+        label: '想学画春宫图',
+        next: 'xieLearnPaintErotic',
+        onSelect: () => {
+          if (!storyFlags.danshengUnlocked && !storyFlags.xieLearnEroticBond) {
+            storyFlags.xieLearnEroticBond = true;
+            player.bondXieXiaoju = (Number(player.bondXieXiaoju) || 0) + 10;
+            showToast('谢小菊羁绊+10');
+          }
+        }
+      }
+    ]
+  },
+  xieLearnPaintPortrait: {
+    speaker: '谢 小 菊',
+    text: () => `“画人物？正经路子呀，行吧行吧，虽说无趣了点，但人物画本来就是一切丹青的根基。”
+谢小菊撇了撇嘴，随即又认真起来，拍了拍你的肩。
+“人物重在传神，形似容易，神似难。先从勾线、起稿、识骨相学起！”`,
+    options: [],
+    nextOnClick: 'xieLearnPaintCommon'
+  },
+  xieLearnPaintErotic: {
+    speaker: '谢 小 菊',
+    text: () => `“......哟呵？”
+谢小菊先是一愣，随即乐得前仰后合，拍着大腿哈哈大笑。
+“没想到你看着一本正经，竟然还是个同道中人！有品位！太有品位了！”
+她神秘兮兮地凑近你，挤眉弄眼道。
+“既然如此，本姑娘就不藏私了，先把最紧要的人体筋骨与神态传授于你！”`,
+    options: [],
+    nextOnClick: 'xieLearnPaintCommon'
+  },
+  xieLearnPaintCommon: {
+    speaker: '旁 白',
+    text: () => {
+      const femaleExtra = player.gender === '女'
+        ? `\n她忽然凑过来打量了你一眼，笑眯眯地压低声音。
+“况且咱们都是姑娘家，学起画来更自在些，日后若画了什么好东西，记得拿来给我品鉴品鉴哦！”
+“......还是先学正经画技吧。”`
+        : '';
+      return `谢小菊从怀里摸出一卷皱巴巴的画谱，又折了根炭条塞进你手里，一边示范运笔的轻重缓急，一边滔滔不绝地讲起起稿、晕染与留白的诀窍。
+别看她平日里没个正形，一提起画笔，眉眼间竟透出几分难得的专注与神采。${femaleExtra}
+半个时辰下来，你只觉眼前豁然开朗，对丹青一道已是初窥门径。
+“好啦，入门的法子都教你了！以后有空就多来找我指点，或者回住处自己动笔练练，画得好了还能拿去送人呢！”`;
+    },
+    options: [],
+    onEnd: () => {
+      if (!storyFlags.danshengUnlocked) {
+        storyFlags.danshengUnlocked = true;
+        storyFlags.xieXiaojuBondUnlocked = true;
+        if (typeof ensureDanshengTechnique === 'function') ensureDanshengTechnique();
+        if (typeof ensureAllBondChars === 'function') ensureAllBondChars();
+        if (typeof updateCapitalNpcs === 'function') updateCapitalNpcs();
+        if (typeof renderTechniques === 'function') renderTechniques();
+        if (typeof renderBondPanel === 'function') renderBondPanel();
+        if (typeof updateAttrUI === 'function') updateAttrUI();
+        saveGame();
+        showToast('你可以跟谢小菊学习绘画了');
+        setTimeout(() => showToast('解锁新技艺【丹生】'), 1500);
+        setTimeout(() => showToast('解锁羁绊角色：谢小菊'), 3000);
+      }
+    }
   }
 };
+
 

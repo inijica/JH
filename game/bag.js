@@ -1,6 +1,9 @@
 /* 背包系统（从 game.js 拆出，需在 game.js 之前加载） */
 function getItemStackKey(slot) {
   if (!slot) return '';
+  if (slot.id === 'portrait' && slot.data) {
+    return `portrait|${slot.data.charId || ''}|${slot.data.style || ''}`;
+  }
   if (typeof VEG_EFFECTS !== 'undefined' && VEG_EFFECTS[slot.id]) {
     const q = slot.data && slot.data.quality != null ? Number(slot.data.quality) : 100;
     return `${slot.id}|q:${q}`;
@@ -36,6 +39,20 @@ function addItem(id, qty = 1, data = null) {
   if (!ITEM_DEFS[id] || !(qty > 0)) return;
   if (!Array.isArray(player.inventory)) player.inventory = [];
   if (data) {
+    /* 画作按人物与方向叠加 */
+    if (id === 'portrait' && data.charId && data.style) {
+      const slot = player.inventory.find(x =>
+        x && x.id === 'portrait' && x.data && x.data.charId === data.charId && x.data.style === data.style
+      );
+      if (slot) {
+        slot.qty += qty;
+        scheduleBagRender();
+        return;
+      }
+      player.inventory.splice(findItemInsertIndex(id, data), 0, { id, qty, data: Object.assign({}, data) });
+      scheduleBagRender();
+      return;
+    }
     /* 蔬果不计算重量，相同品质可以叠加 */
     if (typeof VEG_EFFECTS !== 'undefined' && VEG_EFFECTS[id] && data.quality != null) {
       const targetQ = Number(data.quality);
@@ -75,6 +92,12 @@ function removeItemAt(idx, qty = 1) {
 
 function getItemDisplayName(slot) {
   const def = ITEM_DEFS[slot.id];
+  if (slot.id === 'portrait' && slot.data) {
+    const st = typeof PAINTING_STYLES !== 'undefined' && PAINTING_STYLES[slot.data.style];
+    const sName = (st && st.name) || slot.data.styleName || '';
+    const cName = slot.data.charName || '人物';
+    return sName ? `${cName}的画像（${sName}）` : `${cName}的画像`;
+  }
   if ((slot.id === 'kaoyu' || slot.id === 'shucaiDunyu' || slot.id === 'shuizhuShucai') && slot.data && slot.data.name) return slot.data.name;
   return def ? def.name : '?';
 }
@@ -84,6 +107,13 @@ let bagSelectedIndex = null;
 function getBagItemDesc(slot) {
   const def = ITEM_DEFS[slot.id];
   if (!def) return '';
+  if (slot.id === 'portrait' && slot.data) {
+    const st = typeof PAINTING_STYLES !== 'undefined' && PAINTING_STYLES[slot.data.style];
+    const sName = (st && st.name) || slot.data.styleName || '人物';
+    const statLabel = (st && st.label) || slot.data.statLabel || '属性';
+    const cName = slot.data.charName || '羁绊角色';
+    return `为${cName}所绘的【${sName}】画作。可在羁绊界面赠予${cName}，提升其${statLabel}并增加羁绊。`;
+  }
   if (slot.id === 'kaoyu' && slot.data) {
     const fishDef = ITEM_DEFS[slot.data.fishId];
     const eff = FISH_EFFECTS[slot.data.fishId];

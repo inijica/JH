@@ -244,6 +244,9 @@
                   <button type="button" id="capitalCookBtn">灶 台</button>
                   <button type="button" id="farmOpenBtn" style="display:none">农 田</button>
                 </div>
+                <div class="training-actions" id="capitalResidenceRow2" style="display:none;margin-top:8px">
+                  <button type="button" id="capitalPaintBtn">绘 画</button>
+                </div>
               </div>
               <div class="place-card">
                 <div class="place-name">城 外</div>
@@ -267,6 +270,7 @@
                 <div class="npc-row" id="tianjieNpcs">
                   <div class="npc-box" id="npcTianjieStumble" style="display:none">踉 跄</div>
                   <div class="npc-box" id="npcTianjieFengnianlou" style="display:none">凤 年 楼</div>
+                  <div class="npc-box" id="npcTianjieXieXiaoju" style="display:none">谢 小 菊</div>
                 </div>
               </div>
             </div>
@@ -287,7 +291,6 @@
       <div id="intelPanel" class="panel">
         <div class="panel-title intel-title">
           <span>情 报 日 志</span>
-          <button type="button" class="intel-filter-btn" id="intelCompanionFilter">陪伴</button>
         </div>
         <div id="intelList" class="intel-list"></div>
       </div>
@@ -472,9 +475,10 @@
         <div class="panel bond-panel">
           <div class="panel-title">羁 绊</div>
           <div class="bond-stat">当前陪伴：<b id="bc-companion">夏扑萤</b></div>
+          <div id="bondCharTabs" class="bond-char-tabs" style="display:none"></div>
           <div id="bondCharBox" class="bond-char">
             <div class="bond-head">
-              <div class="bond-name">夏 扑 萤</div>
+              <div class="bond-name" id="bc-name">夏 扑 萤</div>
               <div class="bond-bond">羁绊：<b id="bc-bond">50</b></div>
             </div>
             <div class="bond-stat">根骨：<b id="bc-root">12</b></div>
@@ -483,6 +487,8 @@
             <div class="bond-stat">体魄：<b id="bc-con">25</b></div>
             <div class="bond-stat">内力：<b id="bc-neili">70</b></div>
             <div class="bond-stat">行动速度：<b id="bc-speed">0.37</b></div>
+            <div class="bond-stat">命中率：<b id="bc-acc">99%</b></div>
+            <div class="bond-stat">闪避率：<b id="bc-eva">22%</b></div>
             <div class="bond-divider"></div>
             <div id="bc-skill-list">
               <div class="bond-skill">青鸢飞纵（十二重）</div>
@@ -511,6 +517,7 @@
               <button type="button" class="bond-spar-btn" id="bondTransferBtn">传 授</button>
               <button type="button" class="bond-spar-btn" id="bondStrategyBtn">修行策略</button>
               <button type="button" class="bond-spar-btn" id="bondGuideBtn">指 点</button>
+              <button type="button" class="bond-spar-btn" id="bondGiftPaintBtn">赠 画</button>
             </div>
           </div>
         </div>
@@ -721,6 +728,10 @@
         <button type="button" id="bondBattleStrategyCloseBtn">关闭</button>
       </div>
       <div class="strategy-body">
+        <div class="strategy-row" id="bondBattleStrategyCharRow" style="display:none;margin-bottom:10px">
+          <span class="strategy-turn">选择角色</span>
+          <select id="bondBattleStrategyCharSelect"></select>
+        </div>
         <label class="strategy-enable">
           <input type="checkbox" id="bondBattleStrategyEnable">
           <span>启用羁绊角色战斗策略（关闭时按默认招式战斗）</span>

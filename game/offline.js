@@ -45,14 +45,17 @@ function shiftTimeAnchoredTimestamps(bonusMs) {
   if (!(bonusMs > 0) || typeof player === 'undefined' || !player) return;
   const now = Date.now();
 
-  if (player.bond && typeof player.bond === 'object') {
-    if (Number.isFinite(Number(player.bond.lastCultAt)) && player.bond.lastCultAt > 0) {
-      player.bond.lastCultAt -= bonusMs;
-    }
-    if (Number.isFinite(Number(player.bond.lastGrowthAt)) && player.bond.lastGrowthAt > 0) {
-      player.bond.lastGrowthAt -= bonusMs;
-    }
+  const bondList = [];
+  if (player.bonds && typeof player.bonds === 'object') {
+    Object.values(player.bonds).forEach(b => { if (b && typeof b === 'object') bondList.push(b); });
+  } else if (player.bond && typeof player.bond === 'object') {
+    bondList.push(player.bond);
   }
+  bondList.forEach(b => {
+    if (Number.isFinite(Number(b.lastCultAt)) && b.lastCultAt > 0) b.lastCultAt -= bonusMs;
+    if (Number.isFinite(Number(b.lastGrowthAt)) && b.lastGrowthAt > 0) b.lastGrowthAt -= bonusMs;
+    if (Number.isFinite(Number(b.lastCompanionBondAt)) && b.lastCompanionBondAt > 0) b.lastCompanionBondAt -= bonusMs;
+  });
 
   if (player.sparCd && typeof player.sparCd === 'object') {
     Object.keys(player.sparCd).forEach(k => {
@@ -239,6 +242,7 @@ function consumePendingOffline() {
 
   if (p.fishing) resumeOfflineFishing();
   if (p.cooking) resumeOfflineCooking(p.cooking);
+  if (p.painting && typeof resumeOfflinePainting === 'function') resumeOfflinePainting();
 
   updateOfflineBonusUI();
   if (bonusInfo && typeof saveGame === 'function') {

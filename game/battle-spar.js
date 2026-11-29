@@ -6,7 +6,8 @@ let preBattleAction = null;
 function capturePreBattleAction() {
   preBattleAction = {
     trainingActivity: player.trainingActivity || '',
-    fishingActive: !!(fishing.running || fishing.nextStartAt)
+    fishingActive: !!(fishing.running || fishing.nextStartAt),
+    paintingActive: !!(typeof isPaintingActive === 'function' && isPaintingActive())
   };
 }
 
@@ -15,9 +16,11 @@ function restorePreBattleAction() {
   preBattleAction = null;
   if (!pre) return;
   /* 玩家已在战斗结束后重新开始了其他行动时不要覆盖 */
-  if (player.trainingActivity || fishing.running) return;
+  if (player.trainingActivity || fishing.running || (typeof isPaintingActive === 'function' && isPaintingActive())) return;
   if (pre.trainingActivity && TRAINING_ACTIVITY[pre.trainingActivity]) {
     startTraining(pre.trainingActivity);
+  } else if (pre.paintingActive && typeof startPainting === 'function') {
+    startPainting(true);
   }
   if (pre.fishingActive && (storyFlags.fishingUnlocked || storyFlags.arrivedCapital) && !fishing.running) {
     startFishing();
@@ -42,6 +45,7 @@ function startSpar(npcId) {
   capturePreBattleAction();
   cancelFishing();
   stopTraining();
+  if (typeof stopPainting === 'function') stopPainting(true);
   stopBattleEngine();
   battleRunning = false;
 
@@ -70,7 +74,15 @@ function startSpar(npcId) {
 
   addLog(`【切磋】${def.name}：『${fillPlayerName(def.battleLine)}』`, '');
   if (npcId === 'liQianyuan') {
-    addLog(`【切磋】${BOND_CHAR.name}：『${player.gender === '女' ? '姐姐' : '哥哥'}，我来帮你！』`, '');
+    const compIds = typeof getActiveCompanionIds === 'function' ? getActiveCompanionIds() : [BOND_CHAR.id];
+    compIds.forEach(cid => {
+      const cDef = typeof getBondCharDef === 'function' ? getBondCharDef(cid) : BOND_CHAR;
+      if (!cDef) return;
+      const line = cid === 'xieXiaoju'
+        ? '行啦行啦，我也搭把手！'
+        : `${player.gender === '女' ? '姐姐' : '哥哥'}，我来帮你！`;
+      addLog(`【切磋】${cDef.name}：『${line}』`, '');
+    });
   }
   renderBattleStructure();
   updateBattleUI();

@@ -151,19 +151,20 @@ function pickRandomStockCounts(stock, pickCount) {
   return picked;
 }
 
-const COOK_DIFFICULTY_SCALE = 1.2;
-
+/* 烹饪品质公式：参考钓鱼品质结构并结合庖丁等级与悟性，避免滚雪球式指数膨胀 */
 function calcCookQuality(level, stoveBonus) {
-  const R1 = Math.random();
-  const R2 = Math.random();
-  const R1p = Math.pow(R1, 1.5);
-  const R2p = Math.pow(R2, 1.5);
-  const inner = 100 * 1.25 * R1p * (1 + 1.25 * R2p * 0.1 * level);
-  const baodi = Math.max(0, 50 * (0.05 * level - 0.15));
-  const fixed = getPaodingFixedBonus() + (stoveBonus || 0);
+  const L = Math.max(0, Number(level) || 0);
+  const C = typeof getTotalComp === 'function' ? Math.max(0, Number(getTotalComp()) || 0) : 0;
+  const P = 0.03 * L + 0.08 * C;
+  const R1p = Math.pow(Math.random(), 1.5) * 1.25;
+  const R2p = Math.pow(Math.random(), 1.5) * 1.25;
+  const baodi = Math.max(0, 60 * (P - 0.4));
+  const E = 1 + 0.01 * L;
+  const rawQ = (100 * R1p * (1 + R2p * P) + baodi) * E;
+  const daoBonus = typeof getPaodingDaoCookBonus === 'function' ? getPaodingDaoCookBonus() : 0;
+  const fixed = getPaodingFixedBonus() + daoBonus + (stoveBonus || 0);
   const mult = getPaodingQualityMultiplier();
-  const last = Math.pow(0.5 + level / 25, 2);
-  return Math.max(0, ((inner + baodi) * (1 + 0.01 * level) + fixed) * mult * last * COOK_DIFFICULTY_SCALE);
+  return Math.max(0, (rawQ + fixed) * mult);
 }
 
 /* 烤鱼：+1 起每 +1 提升 10%（加算） */
@@ -596,7 +597,8 @@ function finishCooking() {
       }
 
       addItem(outItemId, 1, itemData);
-      const exp = (10 + quality * 0.12) * (1 + quality * 0.0008) * getPaodingExpMultiplier() * expMult;
+      const qEffect = Math.max(0, quality * 0.35);
+      const exp = (16 + qEffect * 0.72) * (1 + qEffect * 0.001) * getPaodingExpMultiplier() * expMult;
       results.push({ name: itemData.name, quality, exp });
 
       t.exp = (Number(t.exp) || 0) + exp;

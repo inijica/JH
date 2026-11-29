@@ -13,9 +13,15 @@ const FISH_EFFECTS = {
 const VEG_EFFECTS = {
   fanqie:   { stat: 'constitution', baseValue: 0.5,  label: '体魄' },
   baicai:   { stat: 'neiLi',        baseValue: 2,    label: '内力' },
-  shanyao:  { stat: 'root',         baseValue: 0.04, label: '根骨' },
-  luobo:    { stat: 'comp',         baseValue: 0.04, label: '悟性' },
-  huanggua: { stat: 'luck',         baseValue: 0.04, label: '定力' }
+  shanyao:  { stat: 'root',         baseValue: 0.03, label: '根骨' },
+  luobo:    { stat: 'comp',         baseValue: 0.03, label: '悟性' },
+  huanggua: { stat: 'luck',         baseValue: 0.03, label: '定力' }
+};
+
+const PAINTING_STYLES = {
+  chuchen:  { id: 'chuchen',  name: '出尘', stat: 'comp', label: '悟性', desc: '提升悟性' },
+  yanhuo:   { id: 'yanhuo',   name: '烟火', stat: 'root', label: '根骨', desc: '提升根骨' },
+  qingjing: { id: 'qingjing', name: '清净', stat: 'luck', label: '定力', desc: '提升定力' }
 };
 
 function getRawFishGain(fishId, data) {
@@ -383,6 +389,12 @@ const ITEM_DEFS = {
       showToast(`吃下${d.name || '蔬菜炖鱼'}，${parts.join('、')}`);
       return true;
     }
+  },
+  portrait: {
+    name: '人物画像',
+    type: '画作',
+    desc: '倾注心血绘成的人物画像，可在羁绊界面赠予对应角色。',
+    usable: false
   }
 };
 
