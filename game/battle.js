@@ -147,6 +147,9 @@ function buildPlayerFighter() {
   const shanjunLv = typeof getShanjunLevel === 'function' ? getShanjunLevel() : 0;
   const xiaozuiLv = typeof getXiaozuiLevel === 'function' ? getXiaozuiLevel() : 0;
   const yinjianLv = typeof getYinjianLevel === 'function' ? getYinjianLevel() : 0;
+  const fangtianLv = typeof getFangtianLevel === 'function' ? getFangtianLevel() : 0;
+  const feijiangLv = typeof getFeijiangLevel === 'function' ? getFeijiangLevel() : 0;
+  const hulaoLv = typeof getHulaoLevel === 'function' ? getHulaoLevel() : 0;
   const totalNei = getTotalNeiLi();
   const yuxuShieldAmt = typeof getYuxuShieldAmount === 'function' ? getYuxuShieldAmount(totalNei, yuxuLv) : 0;
   const f = {
@@ -196,6 +199,13 @@ function buildPlayerFighter() {
     shanjunFirstGainUsed: false,
     xiaozuiLevel: xiaozuiLv,
     yinjianLevel: yinjianLv,
+    lubuFangtianLevel: fangtianLv,
+    lubuFeijiangLevel: feijiangLv,
+    lubuHulaoLevel: hulaoLv,
+    lubuJishiLayers: feijiangLv > 0 ? 1 : 0,
+    lubuTiebiLayers: hulaoLv > 0 ? 1 : 0,
+    lubuJinshen: false,
+    lubuHitCount: 0,
     yuxuLevel: yuxuLv,
     yuxuShield: yuxuShieldAmt,
     yuxuMaxShield: yuxuShieldAmt,
@@ -426,12 +436,18 @@ function dealSegmentDamage(side, target, damage) {
     report.yuxuAbsorbed += (res.yuxuAbsorbed || 0);
     remaining -= (res.applied + res.absorbed + (res.yuxuAbsorbed || 0));
     if (cur.hp <= 0) {
-      const over = -cur.hp;
-      cur.hp = 0;
-      report.hits.push({ fighter: cur, applied: res.applied, absorbed: res.absorbed, yuxuAbsorbed: res.yuxuAbsorbed || 0, killed: true });
-      cur = null;
-      report.finalAlive = null;
-      remaining = over;
+      if (tryTriggerFighterRevive(cur)) {
+        report.hits.push({ fighter: cur, applied: res.applied, absorbed: res.absorbed, yuxuAbsorbed: res.yuxuAbsorbed || 0, killed: false });
+        report.finalAlive = cur;
+        remaining = 0;
+      } else {
+        const over = -cur.hp;
+        cur.hp = 0;
+        report.hits.push({ fighter: cur, applied: res.applied, absorbed: res.absorbed, yuxuAbsorbed: res.yuxuAbsorbed || 0, killed: true });
+        cur = null;
+        report.finalAlive = null;
+        remaining = over;
+      }
     } else {
       report.hits.push({ fighter: cur, applied: res.applied, absorbed: res.absorbed, yuxuAbsorbed: res.yuxuAbsorbed || 0, killed: false });
       report.finalAlive = cur;
@@ -457,7 +473,8 @@ function fighterAccuracy(f) {
   if (!f) return 0.9;
   const base = f.isPlayer ? (getAccuracyRate() + (Number(f.bondAccuracyBonus) || 0)) : (Number(f.accuracy) || 0.9);
   const taiyiAcc = (Number(f.taiyiLayers) || 0) * (typeof TAIYI_STACK_ACC === 'number' ? TAIYI_STACK_ACC : 0.05);
-  return Math.max(0, base + taiyiAcc);
+  const lubuJishiAcc = (Number(f.lubuFangtianLevel) || 0) >= 10 ? (Number(f.lubuJishiLayers) || 0) * 0.03 : 0;
+  return Math.max(0, base + taiyiAcc + lubuJishiAcc);
 }
 
 /* 有效闪避：含【思退】、【太乙】、【遁影】、【冯虚御风】、【山君】50重满层 */
@@ -487,6 +504,7 @@ function fighterMianmianPoints(f) {
   const sj = Number(f.shanjunLayers) || 0;
   if ((Number(f.yinjianLevel) || 0) >= 35) pts += sj * 5;
   if ((Number(f.shanjunLevel) || 0) >= 50 && sj >= SHANJUN_MAX_LAYERS) pts += 50;
+  if ((Number(f.lubuFeijiangLevel) || 0) >= 20) pts += (Number(f.lubuJishiLayers) || 0) * 3;
   return Math.max(0, pts);
 }
 
@@ -499,6 +517,8 @@ function fighterYijiPoints(f, opts) {
   if (!f) return 0;
   let pts = f.isPlayer ? (getYijiPoints() + (Number(f.bondYijiBonus) || 0)) : getEnemySkillValue('yiji', f);
   if (f.isPlayer && (Number(f.shanjunLayers) || 0) >= SHANJUN_MAX_LAYERS) pts += 70;
+  if (f.isPlayer && (Number(f.lubuJishiLayers) || 0) > 0) pts += (Number(f.lubuJishiLayers) || 0) * 5;
+  if (f.isPlayer && (Number(f.lubuHulaoLevel) || 0) >= 10 && (Number(f.lubuTiebiLayers) || 0) >= 3) pts += 15;
   if (opts && opts.isShanjun) {
     if ((Number(f.shanjunLevel) || 0) >= 10 && !f.shanjunFirstCastUsed) pts += 70;
     if ((Number(f.xiaozuiLevel) || 0) >= 25) pts += 20;
@@ -521,6 +541,88 @@ function grantShanjunStack(f, baseAmount = 1) {
     addLog(`【山君】${f.isPlayer ? '你' : f.name}刀意升腾，【山君】叠至 ${next} 层！`, f.side === 'ally' ? 'win' : '');
   }
   return next - prev;
+}
+
+function getFighterEffectiveDamageTakenMult(f) {
+  if (!f) return 1;
+  let mult = Number(f.damageTakenMult) > 0 ? Number(f.damageTakenMult) : 1;
+  const tiebi = Math.max(0, Number(f.lubuTiebiLayers) || 0);
+  if (tiebi > 0) {
+    const jishi = Math.max(0, Number(f.lubuJishiLayers) || 0);
+    const feijiangBoost = (Number(f.lubuFeijiangLevel) || 0) >= 35 ? (1 + jishi * 0.05) : 1;
+    const tiebiCut = Math.min(0.60, tiebi * 0.04 * feijiangBoost);
+    mult *= (1 - tiebiCut);
+  }
+  if (f.lubuJinshen) {
+    mult *= 0.65;
+  }
+  return mult;
+}
+
+function grantLubuJishiStack(f, amount = 1) {
+  if (!f || f.hp <= 0) return 0;
+  const maxLayers = (Number(f.lubuFangtianLevel) || 0) >= 50 ? 9 : 6;
+  const prev = Math.min(maxLayers, Math.max(0, Number(f.lubuJishiLayers) || 0));
+  if (prev >= maxLayers) return 0;
+  const next = Math.min(maxLayers, prev + Math.max(1, Math.floor(Number(amount) || 1)));
+  f.lubuJishiLayers = next;
+  if (next > prev) {
+    const who = f.isPlayer ? '你' : f.name;
+    addLog(`【方天画戟法】${who}戟势如虹，【戟势】叠至 ${next} 层！`, f.side === 'ally' ? 'win' : '');
+  }
+  return next - prev;
+}
+
+function grantLubuTiebiStack(f, amount = 1) {
+  if (!f || f.hp <= 0) return 0;
+  const maxLayers = (Number(f.lubuHulaoLevel) || 0) >= 50 ? 9 : 6;
+  const prev = Math.min(maxLayers, Math.max(0, Number(f.lubuTiebiLayers) || 0));
+  if (prev >= maxLayers) return 0;
+  const next = Math.min(maxLayers, prev + Math.max(1, Math.floor(Number(amount) || 1)));
+  f.lubuTiebiLayers = next;
+  if (next > prev) {
+    const who = f.isPlayer ? '你' : f.name;
+    addLog(`【虎牢铁壁功】${who}铁甲沉凝，【铁壁】叠至 ${next} 层！`, f.side === 'ally' ? 'win' : '');
+  }
+  return next - prev;
+}
+
+function tryTriggerFighterRevive(f) {
+  if (!f || !f.lubuRevivePending) return false;
+  f.lubuRevivePending = false;
+  f.lubuPhase2 = true;
+  f.lubuJustRevived = true;
+  f.hp = f.maxHp;
+  f.bar = 0;
+  f.chituActive = false;
+  if (Number(f.baseSpeed) > 0) f.speed = Number(f.baseSpeed);
+  f.guishenActive = true;
+  f.lifestealPct = 0.35;
+  f.guishenCounterChance = 0.50;
+  if (typeof updateFighterCard === 'function') updateFighterCard(f);
+  addLog(`【鬼神降世】${f.name}悍然倒而复起，气血尽数恢复！失去特质【赤兔】，觉醒特质【鬼神】（伤害吸血 35%，受击 50% 概率普攻反击，一击制敌 +100）！`, 'crit');
+  shakeCard(f);
+  return true;
+}
+
+function doGuishenCounter(e, attacker) {
+  if (!e || e.hp <= 0 || !e.guishenActive || battle.over) return;
+  const chance = Number(e.guishenCounterChance) > 0 ? Number(e.guishenCounterChance) : 0.5;
+  if (Math.random() >= chance) return;
+  const attackerTarget = (attacker && attacker.side === 'ally' && attacker.hp > 0) ? attacker : playerFighter();
+  if (!attackerTarget || attackerTarget.hp <= 0) return;
+  const shutongTank = (battle.allies || []).find(f => f && f.id === 'shutong' && f.hp > 0);
+  const target = shutongTank || attackerTarget;
+  if ((Number(e.lubuHulaoLevel) || 0) >= 50 && !e.lubuJinshen) {
+    e.lubuJinshen = true;
+    addLog(`【虎牢铁壁功】${e.name}反击贯势，重凝【虎牢金身】！`, '');
+  }
+  executeEnemyAttackWithSpec(
+    e,
+    target,
+    { name: '普通攻击', multiplier: 0.5, hits: 1, stat: 'changbing', isBasicCounter: true },
+    { prefix: '【鬼神·反击】', isCounter: true }
+  );
 }
 
 function fighterAttackValue(f, stat) {
@@ -556,7 +658,7 @@ function fighterDR(f) {
   if (!f) return 0;
   let dr = f.isPlayer
     ? (getTotalCon() + getExtraDR() + getNeiLiDR())
-    : ((Number(f.con) || 0) + fighterNeiLi(f) * 0.5);
+    : ((Number(f.con) || 0) + fighterNeiLi(f) * 0.5 + (Number(f.bonusDR) || 0));
   if ((Number(f.yuxuShield) || 0) > 0 && (Number(f.yuxuLevel) || 0) >= 10) {
     dr += fighterNeiLi(f) * (Number(f.root) || 0) / 500;
   }
@@ -576,8 +678,12 @@ function resolveAttackYiji(attacker, defender, opts) {
 
 function resolveAttackXiejin(defender, attacker) {
   if (!defender || !attacker) return { triggered: false, reduce: 0 };
-  const defPts = defender.isPlayer ? getXiejinPoints() : getEnemySkillValue('xiejin', defender);
-  const atkPts = attacker.isPlayer ? getXiejinPoints() : getEnemySkillValue('xiejin', attacker);
+  const defPts = defender.isPlayer
+    ? (getXiejinPoints() + ((Number(defender.lubuFeijiangLevel) || 0) >= 20 ? (Number(defender.lubuJishiLayers) || 0) * 3 : 0))
+    : getEnemySkillValue('xiejin', defender);
+  const atkPts = attacker.isPlayer
+    ? (getXiejinPoints() + ((Number(attacker.lubuFeijiangLevel) || 0) >= 20 ? (Number(attacker.lubuJishiLayers) || 0) * 3 : 0))
+    : getEnemySkillValue('xiejin', attacker);
   const rate = Math.min(1, Math.max(0, defPts - atkPts / 2) * 0.01);
   if (rate <= 0 || Math.random() >= rate) return { triggered: false, reduce: 0 };
   const reduce = getXiejinReduce(fighterNeiLi(defender), defPts);
@@ -599,11 +705,14 @@ function handleDefenderDodgeSkills(defender) {
   }
 }
 
-/* 一次完整攻击结算后的防御端反应：太乙+100%闪避到期、冯虚御风叠层、山君/笑醉闪避触发、先天罡气反震与加条 */
-function applyCompleteAttackDefenseReactions({ attacker, defender, defenderHadEvaBuff, defenderHadYuxuShield, hitSegments, missSegments }) {
+/* 一次完整攻击结算后的防御端反应：太乙+100%闪避到期、冯虚御风叠层、山君/笑醉闪避触发、先天罡气反震与加条、虎牢铁壁与鬼神反击 */
+function applyCompleteAttackDefenseReactions({ attacker, defender, defenderHadEvaBuff, defenderHadYuxuShield, defenderHadLubuJinshen, hitSegments, missSegments, damageApplied, isCounter }) {
   if (!defender) return;
   if (defenderHadEvaBuff && defender.taiyiEvaBuff) {
     defender.taiyiEvaBuff = false;
+  }
+  if (hitSegments > 0 && defenderHadLubuJinshen && defender.lubuJinshen) {
+    defender.lubuJinshen = false;
   }
   if (missSegments > 0 && (Number(defender.lingxuLevel) || 0) >= 30 && defender.hp > 0) {
     const prevFx = Number(defender.fengxuLayers) || 0;
@@ -629,14 +738,30 @@ function applyCompleteAttackDefenseReactions({ attacker, defender, defenderHadEv
       addLog(`【先天罡气·反震】${defLabel}护盾震荡，反震${targetLabel} ${fmtNum(recoilDmg)} 点伤害${enemyNeiDR > 0 ? `（敌方内力抵扣 ${fmtNum(Math.round(enemyNeiDR * 10) / 10)} 点，无视其他减伤）` : ''}`, 'crit');
       shakeCard(attacker);
       if (attacker.hp <= 0) {
-        attacker.hp = 0;
-        addLog(`${targetLabel} 倒下了！`, 'dmg');
+        if (!tryTriggerFighterRevive(attacker)) {
+          attacker.hp = 0;
+          addLog(`${targetLabel} 倒下了！`, 'dmg');
+        }
       }
     }
     if (yuxuLv >= 50 && defender.hp > 0 && !battle.over) {
       defender.bar = Math.min(10000, (Number(defender.bar) || 0) + 30);
       addLog(`【先天罡气】${defender.isPlayer ? '你' : defender.name}受击聚气，行动条 +30%！`, 'win');
     }
+  }
+  if (hitSegments > 0 && defender.hp > 0 && (Number(defender.lubuHulaoLevel) || 0) > 0) {
+    defender.lubuHitCount = (Number(defender.lubuHitCount) || 0) + 1;
+    if (defender.lubuHitCount % 3 === 0) {
+      grantLubuTiebiStack(defender, 1);
+    }
+    if ((Number(defender.lubuHulaoLevel) || 0) >= 35 && (Number(defender.lubuTiebiLayers) || 0) > 0) {
+      grantLubuJishiStack(defender, 1);
+    }
+  }
+  if (defender.lubuJustRevived) {
+    defender.lubuJustRevived = false;
+  } else if ((Number(damageApplied) || 0) > 0 && defender.guishenActive && defender.hp > 0 && !battle.over && !isCounter && defender.side === 'enemy') {
+    doGuishenCounter(defender, attacker);
   }
 }
 
@@ -701,6 +826,9 @@ function resolveAllyDodge(attacker, target) {
 
 function checkBattleEnd() {
   if (battle.over) return;
+  for (const e of (battle.enemies || [])) {
+    if (e && e.hp <= 0) tryTriggerFighterRevive(e);
+  }
   const enemiesAlive = (battle.enemies || []).some(f => f && f.hp > 0);
   const alliesAlive = (battle.allies || []).some(f => f && f.hp > 0);
   const pf = playerFighter();
@@ -753,6 +881,7 @@ function getPlayerAttackStyle() {
   if (sel === 'paodingDao' && hasPaodingDao()) return 'paodingDao';
   if (sel === 'taiyi' && getTaiyiLevel() > 0) return 'taiyi';
   if (sel === 'shanjun' && typeof getShanjunLevel === 'function' && getShanjunLevel() > 0) return 'shanjun';
+  if (sel === 'fangtian' && typeof getFangtianLevel === 'function' && getFangtianLevel() > 0) return 'fangtian';
   return 'zhenshan';
 }
 
@@ -779,6 +908,7 @@ function doPlayerAttack() {
     if (sid === 'paodingDao' && hasPaodingDao()) return doPaodingDaoAttack();
     if (sid === 'taiyi' && getTaiyiLevel() > 0) return doTaiyiAttack();
     if (sid === 'shanjun' && typeof getShanjunLevel === 'function' && getShanjunLevel() > 0) return doShanjunAttack();
+    if (sid === 'fangtian' && typeof getFangtianLevel === 'function' && getFangtianLevel() > 0) return doFangtianAttack();
     if (sid === 'jinzhen' && typeof hasJinzhenTechnique === 'function' && hasJinzhenTechnique()) return doPlayerJinzhen();
     if (sid) return;
   }
@@ -788,6 +918,7 @@ function doPlayerAttack() {
   if (style === 'paodingDao') return doPaodingDaoAttack();
   if (style === 'taiyi') return doTaiyiAttack();
   if (style === 'shanjun') return doShanjunAttack();
+  if (style === 'fangtian') return doFangtianAttack();
   return doZhenshanAttack();
 }
 
@@ -931,6 +1062,26 @@ function doShanjunAttack() {
   }
 }
 
+function doFangtianAttack() {
+  const primary = pickWeightedTarget((battle.enemies || []).filter(f => f && f.hp > 0));
+  if (!primary) return;
+  const level = getFangtianLevel();
+  const stats = getFangtianStats(level);
+
+  performFangtianStrike(stats, 1, 1, primary);
+  if (battle.over) return;
+
+  const mianmianCount = rollMianmianCount(getPlayerMianmianRateForEnemy(primary));
+  for (let c = 0; c < mianmianCount; c++) {
+    if (battle.over) return;
+    const t = pickWeightedTarget((battle.enemies || []).filter(f => f && f.hp > 0));
+    if (!t) return;
+    addLog('【延绵不绝】你气机未断，招式连绵再起！', 'crit');
+    performFangtianStrike(stats, 1, getPlayerMianmianScaleForEnemy(t), t);
+    if (battle.over) return;
+  }
+}
+
 /* 玩家特技：与赵大夫的金针渡穴一致，可治疗指定同伴或气血比例最低的己方成员，随后停止行动 3 秒 */
 function doPlayerJinzhen(preferredTarget) {
   const me = playerFighter();
@@ -1013,13 +1164,19 @@ function triggerTaiyiJianqiBonusHits(attacker, sideList, target, taiyiLv) {
   let yuxuTotal = 0;
   const scaleMult = attacker.isCompanion ? COMPANION_DAMAGE_SCALE : 1;
   const dealMult = Number(attacker.damageDealtMult) > 0 ? Number(attacker.damageDealtMult) : 1;
+  let flatDRPool = Number(cur.flatDR) || 0;
   for (let i = 0; i < count; i++) {
     const alive = (sideList || []).filter(f => f && f.hp > 0);
     if (!alive.length || battle.over) break;
     if (!cur || cur.hp <= 0) cur = pickWeightedTarget(alive);
     if (!cur) break;
     let dmg = hitBase * scaleMult * dealMult;
-    if (Number(cur.damageTakenMult) > 0) dmg *= Number(cur.damageTakenMult);
+    dmg *= getFighterEffectiveDamageTakenMult(cur);
+    if (flatDRPool > 0 && dmg > 0) {
+      const cut = Math.min(dmg, flatDRPool);
+      dmg = Math.max(0, dmg - cut);
+      flatDRPool = Math.max(0, flatDRPool - cut);
+    }
     dmg = Math.max(0, Math.round(dmg * 10) / 10);
     const res = dealSegmentDamage(sideList, cur, dmg);
     appliedTotal += res.applied;
@@ -1122,6 +1279,20 @@ function performShanjunStrike(stats, effectMultiplier, scale, target) {
   });
 }
 
+function performFangtianStrike(stats, effectMultiplier, scale, target) {
+  const pf = playerFighter();
+  return performStrike({
+    name: '方天画戟法',
+    stats,
+    effectMultiplier,
+    scale,
+    target,
+    vulnerable: false,
+    isFangtian: true,
+    calcDamage: (mult, eff, e, extra) => calcFangtianDamage(mult, eff, e, pf ? pf.lubuJishiLayers : 0, !!(extra && extra.fangtianJinshenBoost))
+  });
+}
+
 function performStrike(opts) {
   const initialTarget = opts.target || pickWeightedTarget((battle.enemies || []).filter(f => f && f.hp > 0));
   if (!initialTarget || initialTarget.hp <= 0) return null;
@@ -1132,9 +1303,11 @@ function performStrike(opts) {
   const effectMultiplier = Number(opts.effectMultiplier) || 1;
   const scale = Number(opts.scale) || 1;
   const isShanjun = !!opts.isShanjun;
+  const isFangtian = !!opts.isFangtian;
 
   const defenderHadEvaBuff = !!initialTarget.taiyiEvaBuff;
   const defenderHadYuxuShield = (Number(initialTarget.yuxuShield) || 0) > 0;
+  const defenderHadLubuJinshen = !!initialTarget.lubuJinshen;
 
   if (consumeLingxuFirstDodge(initialTarget, pf, stats.hits)) {
     if (isShanjun && pf) pf.shanjunFirstCastUsed = true;
@@ -1157,10 +1330,21 @@ function performStrike(opts) {
   acc += Number(opts.accuracyBonus) || 0;
 
   const yiji = pf ? resolveAttackYiji(pf, initialTarget, { isShanjun }) : { triggered: false, mult: 1 };
+  const lubuFangtianLv = Number(pf && pf.lubuFangtianLevel) || 0;
+  const lubuFeijiangLv = Number(pf && pf.lubuFeijiangLevel) || 0;
+  const lubuHulaoLv = Number(pf && pf.lubuHulaoLevel) || 0;
+  const jishiLayers = Math.max(0, Number(pf && pf.lubuJishiLayers) || 0);
   const shanjunSureHit = isShanjun && yiji.triggered && (Number(pf && pf.shanjunLevel) || 0) >= 20;
+  const fangtianJinshenBoost = isFangtian && yiji.triggered && lubuFangtianLv >= 50 && !!(pf && pf.lubuJinshen);
+  const sureHit = shanjunSureHit || fangtianJinshenBoost;
+  const fangtianExtraChuanzhen = isFangtian && yiji.triggered && lubuFangtianLv >= 20;
+  const fangtianPierceDR = isFangtian && lubuFangtianLv >= 35 && jishiLayers >= 6;
   const xiejin = pf ? resolveAttackXiejin(initialTarget, pf) : { triggered: false, reduce: 0 };
   let xiejinPool = xiejin.triggered ? xiejin.reduce : 0;
   let xiejinReducedTotal = 0;
+  let flatDRPool = Number(initialTarget.flatDR) || 0;
+  if (fangtianPierceDR && flatDRPool > 0) flatDRPool = Math.round(flatDRPool * 0.7 * 10) / 10;
+  let flatDRReducedTotal = 0;
 
   const dealMult = Number(pf && pf.damageDealtMult) > 0 ? Number(pf.damageDealtMult) : 1;
 
@@ -1174,21 +1358,25 @@ function performStrike(opts) {
   const kills = [];
 
   let anyZhuxieCut = false;
-  for (let i = 0; i < stats.hits; i++) {
+  let chuanzhenLanded = false;
+  const totalHitCount = stats.hits + (fangtianExtraChuanzhen ? 1 : 0);
+  for (let i = 0; i < totalHitCount; i++) {
     const alive = (battle.enemies || []).filter(f => f && f.hp > 0);
     if (!alive.length || battle.over) break;
     if (!cur || cur.hp <= 0) cur = pickWeightedTarget(alive);
     if (!cur) break;
     const e = cur;
-    const hitChance = shanjunSureHit ? 1 : calcHitChance(acc, fighterEvasion(e));
+    const isChuanzhenHit = fangtianExtraChuanzhen && i === stats.hits;
+    const hitChance = sureHit ? 1 : calcHitChance(acc, fighterEvasion(e));
     if (Math.random() >= hitChance) { missSegments++; continue; }
-    let dmg = opts.calcDamage(stats.multiplier, effectMultiplier, e);
+    const segMult = isChuanzhenHit ? 0.40 : stats.multiplier;
+    let dmg = opts.calcDamage(segMult, effectMultiplier, e, { fangtianJinshenBoost });
     if (xuriOverflow > 0) dmg *= (1 + xuriOverflow);
     const vuln = opts.vulnerable ? Math.max(0, Number(e.vulnerable) || 0) : 0;
     if (vuln > 0) dmg *= (1 + vuln);
     if (yiji.triggered) dmg *= yiji.mult;
     dmg *= dealMult;
-    if (Number(e.damageTakenMult) > 0) dmg *= Number(e.damageTakenMult);
+    dmg *= getFighterEffectiveDamageTakenMult(e);
     if (yiji.triggered && e.zhuXieBiYi) {
       dmg *= 0.5;
       anyZhuxieCut = true;
@@ -1197,6 +1385,12 @@ function performStrike(opts) {
     if (typeof opts.flatPerHit === 'function') {
       const flat = Number(opts.flatPerHit()) || 0;
       if (flat > 0) dmg += flat;
+    }
+    if (flatDRPool > 0 && dmg > 0) {
+      const drCut = Math.min(dmg, flatDRPool);
+      dmg = Math.round((dmg - drCut) * 10) / 10;
+      flatDRPool = Math.max(0, flatDRPool - drCut);
+      flatDRReducedTotal += drCut;
     }
     if (xiejinPool > 0 && dmg > 0) {
       const cut = Math.min(dmg, xiejinPool);
@@ -1209,6 +1403,7 @@ function performStrike(opts) {
     yuxuAbsorbedTotal += (res.yuxuAbsorbed || 0);
     segmentDamage += res.applied;
     hitSegments++;
+    if (isChuanzhenHit) chuanzhenLanded = true;
     for (const h of res.hits) {
       const key = h.fighter.name;
       const t = touched.get(key) || { applied: 0 };
@@ -1245,6 +1440,7 @@ function performStrike(opts) {
       defender: initialTarget,
       defenderHadEvaBuff,
       defenderHadYuxuShield,
+      defenderHadLubuJinshen,
       hitSegments,
       missSegments
     });
@@ -1265,10 +1461,14 @@ function performStrike(opts) {
   const targetText = touched.size > 0 ? [...touched.keys()].join('、') : (initialTarget.name || '');
   const detail = [`${hitSegments}段命中`];
   if (missSegments) detail.push(`${missSegments}段被闪避`);
-  if (shanjunSureHit) detail.push('必定命中');
+  if (chuanzhenLanded) detail.push('含画戟穿阵');
+  if (fangtianPierceDR) detail.push('破甲无视 30% 减伤');
+  if (fangtianJinshenBoost) detail.push('虎牢金身联动 +25%');
+  if (sureHit) detail.push('必定命中');
   if (xushi) detail.push(`虚实莫测·命中 ${formatPercent(calcHitChance(acc, fighterEvasion(initialTarget)))}`);
   if (xuriOverflow > 0) detail.push(`溢出命中增伤 +${Math.round(xuriOverflow * 100)}%`);
   if (yiji.triggered) detail.push(`一击制敌${anyZhuxieCut ? '（诸邪辟易：受伤 -50%）' : ''} ×${yiji.mult.toFixed(2)}`);
+  if (flatDRReducedTotal > 0) detail.push(`减伤抵扣 ${fmtNum(Math.round(flatDRReducedTotal * 10) / 10)} 点`);
   if (xiejinReducedTotal > 0) detail.push(`卸劲归元减免 ${fmtNum(Math.round(xiejinReducedTotal * 10) / 10)} 点`);
   if (absorbedTotal > 0) detail.push(`浩然气化去 ${fmtNum(absorbedTotal)} 点`);
   if (yuxuAbsorbedTotal > 0) detail.push(`先天罡气抵消 ${fmtNum(Math.round(yuxuAbsorbedTotal * 10) / 10)} 点`);
@@ -1296,6 +1496,49 @@ function performStrike(opts) {
     }
   }
 
+  /* 玩家三功联动：方天画戟法 + 飞将吐纳诀 + 虎牢铁壁功 */
+  if (yiji.triggered && pf && pf.hp > 0) {
+    if (isFangtian) grantLubuJishiStack(pf, 1);
+    if (lubuFeijiangLv > 0) {
+      if (totalDamage > 0 && pf.hp < pf.maxHp) {
+        const healPct = lubuFeijiangLv >= 35 ? 0.18 : 0.12;
+        const beforeHp = pf.hp;
+        pf.hp = Math.min(pf.maxHp, pf.hp + totalDamage * healPct);
+        const healed = Math.round((pf.hp - beforeHp) * 10) / 10;
+        if (healed > 0) addLog(`【飞将吐纳诀】你一击振脉，气血回涌 ${fmtNum(healed)} 点！`, 'win');
+      }
+      if (lubuFeijiangLv >= 10) {
+        pf.bar = Math.min(10000, (Number(pf.bar) || 0) + 10);
+        addLog('【飞将吐纳诀】你劲随势走，行动条前进 10%！', 'win');
+      }
+    }
+    if (lubuHulaoLv > 0) {
+      grantLubuTiebiStack(pf, 1);
+      if (lubuHulaoLv >= 50) {
+        if (!pf.lubuJinshen) {
+          pf.lubuJinshen = true;
+          addLog('【虎牢铁壁功】你一击贯甲，凝成【虎牢金身】（下次受击最终伤害 -35%）！', 'win');
+        }
+      } else if (lubuHulaoLv >= 20 && !pf.lubuJinshen && (Number(pf.lubuTiebiLayers) || 0) >= 2) {
+        pf.lubuTiebiLayers -= 2;
+        pf.lubuJinshen = true;
+        addLog('【虎牢铁壁功】你消耗 2 层【铁壁】，化作【虎牢金身】（下次受击最终伤害 -35%）！', 'win');
+      }
+    }
+  }
+
+  /* 【飞将吐纳诀】50重：戟势 >= 6 时附带飞将余劲 */
+  const waveTarget = (cur && cur.hp > 0) ? cur : ((initialTarget && initialTarget.hp > 0) ? initialTarget : null);
+  if (lubuFeijiangLv >= 50 && pf && pf.hp > 0 && (Number(pf.lubuJishiLayers) || 0) >= 6 && waveTarget && !battle.over && !opts.isSubHit) {
+    let waveDmg = fighterNeiLi(pf) * 0.35 * (yiji.triggered ? yiji.mult : 1) * dealMult;
+    waveDmg *= getFighterEffectiveDamageTakenMult(waveTarget);
+    waveDmg = Math.max(0, Math.round(waveDmg * scale * 10) / 10);
+    if (waveDmg > 0) {
+      const wRes = dealSegmentDamage(battle.enemies, waveTarget, waveDmg);
+      addLog(`【飞将余劲】你内劲外放，额外震伤${waveTarget.name} ${fmtNum(Math.round(wRes.applied * 10) / 10)} 点${wRes.yuxuAbsorbed > 0 ? `（先天罡气抵消 ${fmtNum(Math.round(wRes.yuxuAbsorbed * 10) / 10)} 点）` : ''}！`, 'crit');
+    }
+  }
+
   if (opts.isSwordSkill && !opts.isSubHit && pf && pf.hp > 0 && pf.taiyiJianqiBuff && !battle.over) {
     triggerTaiyiJianqiBonusHits(pf, battle.enemies, cur || initialTarget, getTaiyiLevel());
   }
@@ -1305,8 +1548,11 @@ function performStrike(opts) {
     defender: initialTarget,
     defenderHadEvaBuff,
     defenderHadYuxuShield,
+    defenderHadLubuJinshen,
     hitSegments,
-    missSegments
+    missSegments,
+    damageApplied: segmentDamage,
+    isCounter: !!opts.isCounter
   });
 
   if (typeof storyBattleAfterAttack === 'function') {
@@ -1339,14 +1585,15 @@ function doWujiuCounter(e, hits, attacker) {
   const perHit = Math.max(0, Math.round((20 + own + (own - against / 2) * 2.5) * (0.1 * stacks) * 2 * 10) / 10);
   const hitCount = Math.max(1, Number(hits) || 1);
   const defenderHadYuxuShield = (Number(target.yuxuShield) || 0) > 0;
+  const defenderHadLubuJinshen = !!target.lubuJinshen;
   const totalDR = fighterDR(target);
   let dmg = Math.max(0, Math.round((perHit * hitCount - totalDR) * 10) / 10);
-  if (Number(target.damageTakenMult) > 0) dmg = Math.round(dmg * Number(target.damageTakenMult) * 10) / 10;
+  dmg = Math.round(dmg * getFighterEffectiveDamageTakenMult(target) * 10) / 10;
   const res = applyDamageToFighter(target, dmg);
   const who = target.isPlayer ? '你' : target.name;
   addLog(`【无咎】${e.name} 回防了破绽之处并顺势反击，以${hitCount}指伤${who} ${fmtNum(Math.round(res.applied * 10) / 10)} 点${res.yuxuAbsorbed > 0 ? `（先天罡气抵消 ${fmtNum(Math.round(res.yuxuAbsorbed * 10) / 10)} 点）` : ''}（消耗 1 层，剩余 ${e.wujiuStacks} 层）`, 'dmg');
   shakeCard(target);
-  applyCompleteAttackDefenseReactions({ attacker: e, defender: target, defenderHadEvaBuff: false, defenderHadYuxuShield, hitSegments: 1, missSegments: 0 });
+  applyCompleteAttackDefenseReactions({ attacker: e, defender: target, defenderHadEvaBuff: false, defenderHadYuxuShield, defenderHadLubuJinshen, hitSegments: 1, missSegments: 0 });
   if (target.hp <= 0) {
     target.hp = 0;
     addLog(`${target.name} 倒下了！`, 'dmg');
@@ -1438,14 +1685,19 @@ function executeEnemyAttackWithSpec(e, target, a, opts) {
   const who = target.isPlayer ? '你' : target.name;
   const defenderHadEvaBuff = !!target.taiyiEvaBuff;
   const defenderHadYuxuShield = (Number(target.yuxuShield) || 0) > 0;
+  const defenderHadLubuJinshen = !!target.lubuJinshen;
   const scale = Number(opts && opts.scale) > 0 ? Number(opts.scale) : 1;
 
   const hits = Math.max(1, Number((opts && opts.hits) != null ? opts.hits : a.hits) || 1);
   const taiyiLv = Number(e.taiyiLevel) || 0;
   const shanjunLv = Number(e.shanjunLevel) || 0;
   const yinjianLv = Number(e.yinjianLevel) || 0;
+  const lubuFangtianLv = Number(e.lubuFangtianLevel) || 0;
+  const lubuFeijiangLv = Number(e.lubuFeijiangLevel) || 0;
+  const lubuHulaoLv = Number(e.lubuHulaoLevel) || 0;
   const isTaiyiSkill = a.name === '太乙伏魔剑';
   const isShanjunSkill = a.name === '山君啸月';
+  const isFangtianSkill = a.name === '方天画戟法';
   const prevTaiyiLayers = Number(e.taiyiLayers) || 0;
   const wasFullTaiyi = isTaiyiSkill && prevTaiyiLayers >= TAIYI_MAX_LAYERS;
   if (isTaiyiSkill && taiyiLv >= 70 && wasFullTaiyi && !e.taiyiJianqiBuff) {
@@ -1466,16 +1718,26 @@ function executeEnemyAttackWithSpec(e, target, a, opts) {
 
   const yiji = resolveAttackYiji(e, target, { isShanjun: isShanjunSkill });
   const shanjunSureHit = isShanjunSkill && yiji.triggered && shanjunLv >= 20;
+  const fangtianJinshenBoost = isFangtianSkill && yiji.triggered && lubuFangtianLv >= 50 && !!e.lubuJinshen;
+  const sureHit = shanjunSureHit || fangtianJinshenBoost;
+  const jishiLayers = Math.max(0, Number(e.lubuJishiLayers) || 0);
+  const fangtianExtraChuanzhen = isFangtianSkill && yiji.triggered && lubuFangtianLv >= 20;
+  const fangtianPierceDR = isFangtianSkill && lubuFangtianLv >= 35 && jishiLayers >= 6;
 
   const own = fighterAttackValue(e, a.stat);
   const against = fighterDefenseValue(target, a.stat);
-  let perHit = Math.max(0, (20 + own + (own - against / 2) * 2.5) * (Number(a.multiplier) || 0) * 2);
+  const baseUnit = Math.max(0, (20 + own + (own - against / 2) * 2.5) * 2);
+  let perHit = baseUnit * (Number(a.multiplier) || 0);
   if (isTaiyiSkill && taiyiLv >= 10) {
     perHit *= (1 + Math.max(0, fighterAccuracy(e)) * 0.1);
   }
   if (isShanjunSkill) {
     const sjPer = yinjianLv >= 35 ? 0.07 : 0.05;
     perHit *= (1 + Math.min(SHANJUN_MAX_LAYERS, Number(e.shanjunLayers) || 0) * sjPer);
+  }
+  if (isFangtianSkill) {
+    perHit *= (1 + jishiLayers * 0.08);
+    if (fangtianJinshenBoost) perHit *= 1.25;
   }
 
   let landed = 0;
@@ -1488,7 +1750,7 @@ function executeEnemyAttackWithSpec(e, target, a, opts) {
   let lastEva = fighterEvasion(target);
 
   for (let i = 0; i < hits; i++) {
-    if (!shanjunSureHit) {
+    if (!sureHit) {
       const dodge = resolveAllyDodge(e, target);
       if (dodge.dodged) {
         missed++;
@@ -1504,6 +1766,29 @@ function executeEnemyAttackWithSpec(e, target, a, opts) {
       hitRawTotal += perHit;
     }
     landed++;
+  }
+  let chuanzhenLanded = false;
+  if (fangtianExtraChuanzhen) {
+    const chuanzhenHit = baseUnit * 0.40 * (1 + jishiLayers * 0.08) * (fangtianJinshenBoost ? 1.25 : 1);
+    if (!sureHit) {
+      const dodge = resolveAllyDodge(e, target);
+      if (!dodge.dodged) {
+        if (dodge.enemyXushi) anyEnemyXushi = true;
+        if (dodge.overflow > maxOverflow) maxOverflow = dodge.overflow;
+        lastAcc = dodge.acc;
+        lastEva = dodge.eva;
+        hitRawTotal += chuanzhenHit * (dodge.overflow > 0 ? (1 + dodge.overflow) : 1);
+        landed++;
+        chuanzhenLanded = true;
+      } else {
+        missed++;
+        if (dodge.dodgeKind) lastDodgeKind = dodge.dodgeKind;
+      }
+    } else {
+      hitRawTotal += chuanzhenHit;
+      landed++;
+      chuanzhenLanded = true;
+    }
   }
 
   if (isShanjunSkill) e.shanjunFirstCastUsed = true;
@@ -1526,16 +1811,16 @@ function executeEnemyAttackWithSpec(e, target, a, opts) {
         addLog(`【太乙】${e.name}的【太乙】叠至 ${e.taiyiLayers} 层。`, '');
       }
     }
-    applyCompleteAttackDefenseReactions({ attacker: e, defender: target, defenderHadEvaBuff, defenderHadYuxuShield, hitSegments: 0, missSegments: missed });
+    applyCompleteAttackDefenseReactions({ attacker: e, defender: target, defenderHadEvaBuff, defenderHadYuxuShield, defenderHadLubuJinshen, hitSegments: 0, missSegments: missed, damageApplied: 0, isCounter: !!(opts && opts.isCounter) });
     if (missed > 0 && !(opts && opts.isCounter)) tryPlayerJiusiCounter(e, target, missed);
     return;
   }
 
-  const avgMult = (perHit > 0 && landed > 0) ? (hitRawTotal / (perHit * landed)) : 1;
-  let dmg = Math.max(0, perHit * landed - fighterDR(target)) * avgMult;
+  const targetDR = fangtianPierceDR ? fighterDR(target) * 0.7 : fighterDR(target);
+  let dmg = Math.max(0, hitRawTotal - targetDR);
   if (yiji.triggered) dmg *= yiji.mult;
   if (Number(e.damageDealtMult) > 0) dmg *= Number(e.damageDealtMult);
-  if (Number(target.damageTakenMult) > 0) dmg *= Number(target.damageTakenMult);
+  dmg *= getFighterEffectiveDamageTakenMult(target);
   if (yiji.triggered && target.zhuXieBiYi) dmg *= 0.5;
   dmg *= scale;
   const xiejin = resolveAttackXiejin(target, e);
@@ -1548,9 +1833,13 @@ function executeEnemyAttackWithSpec(e, target, a, opts) {
 
   const res = applyDamageToFighter(target, dmg);
   const notes = [];
-  if (hits > 1 || (opts && opts.isCounter)) notes.push(`${landed}段命中`);
+  const totalAttempts = hits + (fangtianExtraChuanzhen ? 1 : 0);
+  if (totalAttempts > 1 || (opts && opts.isCounter)) notes.push(`${landed}段命中`);
   if (missed > 0) notes.push(`${missed}段被闪避`);
-  if (shanjunSureHit) notes.push('必定命中');
+  if (chuanzhenLanded) notes.push('含画戟穿阵');
+  if (fangtianPierceDR) notes.push('破甲无视 30% 减伤');
+  if (fangtianJinshenBoost) notes.push('虎牢金身联动 +25%');
+  if (sureHit) notes.push('必定命中');
   if (anyEnemyXushi) notes.push(`虚实莫测·命中 ${formatPercent(calcHitChance(lastAcc, lastEva))}`);
   if (maxOverflow > 0) notes.push(`溢出命中增伤 +${Math.round(maxOverflow * 100)}%`);
   if (yiji.triggered) notes.push(`一击制敌${yiji.zhuxieDamageHalf ? '（诸邪辟易：受伤 -50%）' : ''} ×${yiji.mult.toFixed(2)}`);
@@ -1559,6 +1848,63 @@ function executeEnemyAttackWithSpec(e, target, a, opts) {
   if (Math.abs(scale - 1) > 1e-6) notes.push(`威力 ${Math.round(scale * 100)}%`);
   addLog(`${(opts && opts.prefix) || ''}${e.name} 施展【${a.name}】，对${who}造成 ${fmtNum(Math.round(res.applied * 10) / 10)} 点伤害${notes.length ? `（${notes.join('，')}）` : ''}`, 'dmg');
   shakeCard(target);
+
+  /* 【鬼神】伤害吸血 35% */
+  if (e.guishenActive && res.applied > 0 && e.hp > 0 && e.hp < e.maxHp) {
+    const pct = Number(e.lifestealPct) > 0 ? Number(e.lifestealPct) : 0.35;
+    const beforeHp = e.hp;
+    e.hp = Math.min(e.maxHp, e.hp + res.applied * pct);
+    const healed = Math.round((e.hp - beforeHp) * 10) / 10;
+    if (healed > 0) addLog(`【鬼神】${e.name}杀伐噬血，恢复 ${fmtNum(healed)} 点气血！`, '');
+  }
+
+  /* 吕布三功联动：方天画戟法 + 飞将吐纳诀 + 虎牢铁壁功 */
+  if (yiji.triggered && e.hp > 0) {
+    if (isFangtianSkill) grantLubuJishiStack(e, 1);
+    if (lubuFeijiangLv > 0) {
+      if (res.applied > 0 && e.hp < e.maxHp) {
+        const healPct = lubuFeijiangLv >= 35 ? 0.18 : 0.12;
+        const beforeHp = e.hp;
+        e.hp = Math.min(e.maxHp, e.hp + res.applied * healPct);
+        const healed = Math.round((e.hp - beforeHp) * 10) / 10;
+        if (healed > 0) addLog(`【飞将吐纳诀】${e.name}一击振脉，气血回涌 ${fmtNum(healed)} 点！`, '');
+      }
+      if (lubuFeijiangLv >= 10) {
+        e.bar = Math.min(10000, (Number(e.bar) || 0) + 10);
+        addLog(`【飞将吐纳诀】${e.name}劲随势走，行动条前进 10%！`, '');
+      }
+    }
+    if (lubuHulaoLv > 0) {
+      grantLubuTiebiStack(e, 1);
+      if (lubuHulaoLv >= 50) {
+        if (!e.lubuJinshen) {
+          e.lubuJinshen = true;
+          addLog(`【虎牢铁壁功】${e.name}一击贯甲，凝成【虎牢金身】（下次受击最终伤害 -35%）！`, '');
+        }
+      } else if (lubuHulaoLv >= 20 && !e.lubuJinshen && (Number(e.lubuTiebiLayers) || 0) >= 2) {
+        e.lubuTiebiLayers -= 2;
+        e.lubuJinshen = true;
+        addLog(`【虎牢铁壁功】${e.name}消耗 2 层【铁壁】，化作【虎牢金身】（下次受击最终伤害 -35%）！`, '');
+      }
+    }
+  }
+
+  /* 【飞将吐纳诀】50重：戟势 >= 6 时附带飞将余劲 */
+  if (lubuFeijiangLv >= 50 && (Number(e.lubuJishiLayers) || 0) >= 6 && target.hp > 0 && e.hp > 0 && !battle.over && !a.isBasicCounter) {
+    let waveDmg = fighterNeiLi(e) * 0.35 * (yiji.triggered ? yiji.mult : 1);
+    waveDmg *= getFighterEffectiveDamageTakenMult(target);
+    waveDmg = Math.max(0, Math.round(waveDmg * 10) / 10);
+    if (waveDmg > 0) {
+      const wRes = applyDamageToFighter(target, waveDmg);
+      addLog(`【飞将余劲】${e.name}内劲外放，额外震伤${who} ${fmtNum(Math.round(wRes.applied * 10) / 10)} 点${wRes.yuxuAbsorbed > 0 ? `（先天罡气抵消 ${fmtNum(Math.round(wRes.yuxuAbsorbed * 10) / 10)} 点）` : ''}！`, 'dmg');
+      if (e.guishenActive && wRes.applied > 0 && e.hp < e.maxHp) {
+        const beforeHp = e.hp;
+        e.hp = Math.min(e.maxHp, e.hp + wRes.applied * (Number(e.lifestealPct) || 0.35));
+        const healed = Math.round((e.hp - beforeHp) * 10) / 10;
+        if (healed > 0) addLog(`【鬼神】${e.name}借余劲噬血，恢复 ${fmtNum(healed)} 点气血！`, '');
+      }
+    }
+  }
 
   if (isShanjunSkill && e.hp > 0) {
     if (yinjianLv >= 50 && res.applied > 0 && e.hp < e.maxHp) {
@@ -1592,7 +1938,7 @@ function executeEnemyAttackWithSpec(e, target, a, opts) {
     addLog(`【流血】${who}被${a.name}咬中，流血叠加至 ${target.bleedStacks} 层。`, 'dmg');
   }
 
-  applyCompleteAttackDefenseReactions({ attacker: e, defender: target, defenderHadEvaBuff, defenderHadYuxuShield, hitSegments: landed, missSegments: missed });
+  applyCompleteAttackDefenseReactions({ attacker: e, defender: target, defenderHadEvaBuff, defenderHadYuxuShield, defenderHadLubuJinshen, hitSegments: landed, missSegments: missed, damageApplied: res.applied, isCounter: !!(opts && opts.isCounter) });
 
   if (target.hp <= 0) {
     target.hp = 0;
@@ -1635,6 +1981,7 @@ function doEnemyAttack(e) {
   const who = target.isPlayer ? '你' : target.name;
   const defenderHadEvaBuff = !!target.taiyiEvaBuff;
   const defenderHadYuxuShield = (Number(target.yuxuShield) || 0) > 0;
+  const defenderHadLubuJinshen = !!target.lubuJinshen;
 
   if (e.attack) {
     executeEnemyAttackWithSpec(e, target, e.attack, null);
@@ -1653,7 +2000,7 @@ function doEnemyAttack(e) {
           : `${who}侧身避开了${e.name}的攻击。`),
       dodge.dodgeKind ? 'win' : ''
     );
-    applyCompleteAttackDefenseReactions({ attacker: e, defender: target, defenderHadEvaBuff, defenderHadYuxuShield, hitSegments: 0, missSegments: 1 });
+    applyCompleteAttackDefenseReactions({ attacker: e, defender: target, defenderHadEvaBuff, defenderHadYuxuShield, defenderHadLubuJinshen, hitSegments: 0, missSegments: 1 });
     tryPlayerJiusiCounter(e, target, 1);
     return;
   }
@@ -1664,7 +2011,7 @@ function doEnemyAttack(e) {
   const yiji = resolveAttackYiji(e, target);
   if (yiji.triggered) dmg *= yiji.mult;
   if (Number(e.damageDealtMult) > 0) dmg *= Number(e.damageDealtMult);
-  if (Number(target.damageTakenMult) > 0) dmg *= Number(target.damageTakenMult);
+  dmg *= getFighterEffectiveDamageTakenMult(target);
   if (yiji.triggered && target.zhuXieBiYi) dmg *= 0.5;
   const xiejin = resolveAttackXiejin(target, e);
   let xiejinCut = 0;
@@ -1684,7 +2031,7 @@ function doEnemyAttack(e) {
   addLog(`${e.name} 施展【攻势】，对${who}造成 ${fmtNum(Math.round(res.applied * 10) / 10)} 点伤害${notes.length ? `（${notes.join('，')}）` : ''}`, 'dmg');
   shakeCard(target);
 
-  applyCompleteAttackDefenseReactions({ attacker: e, defender: target, defenderHadEvaBuff, defenderHadYuxuShield, hitSegments: 1, missSegments: 0 });
+  applyCompleteAttackDefenseReactions({ attacker: e, defender: target, defenderHadEvaBuff, defenderHadYuxuShield, defenderHadLubuJinshen, hitSegments: 1, missSegments: 0 });
 
   if (target.hp <= 0) {
     target.hp = 0;
@@ -1772,6 +2119,17 @@ function getBondCompanionSkillSpec(skillId, f) {
       shanjunLevel: lv
     };
   }
+  if (sid === 'fangtian' && lv > 0) {
+    const st = getFangtianStats(lv);
+    return {
+      id: 'fangtian',
+      name: '方天画戟法',
+      hits: st.hits,
+      multiplier: st.multiplier,
+      stat: 'changbing',
+      lubuFangtianLevel: lv
+    };
+  }
   const atk = (f && f.attack) || {};
   return {
     id: '',
@@ -1826,6 +2184,7 @@ function doCompanionAction(f, followUpSkillId = '') {
   const firstTarget = cur;
   const defenderHadEvaBuff = !!firstTarget.taiyiEvaBuff;
   const defenderHadYuxuShield = (Number(firstTarget.yuxuShield) || 0) > 0;
+  const defenderHadLubuJinshen = !!firstTarget.lubuJinshen;
 
   const yiji = isCompShanjun ? resolveAttackYiji(f, firstTarget, { isShanjun: true }) : { triggered: false, mult: 1 };
   const shanjunSureHit = isCompShanjun && yiji.triggered && (Number(f.shanjunLevel) || 0) >= 20;
@@ -1834,6 +2193,8 @@ function doCompanionAction(f, followUpSkillId = '') {
   const hanShiPerLayer = HANSHAN_CON_PER_LAYER * (spec.doubleHanShan ? 2 : 1);
 
   let hitSegments = 0, missSegments = 0, dmgTotal = 0, absorbedTotal = 0;
+  let flatDRPool = Number(firstTarget.flatDR) || 0;
+  let flatDRReducedTotal = 0;
   const touched = new Map();
   const kills = [];
 
@@ -1852,12 +2213,18 @@ function doCompanionAction(f, followUpSkillId = '') {
     if (yiji.triggered) raw *= yiji.mult;
     if (spec.siJin && (Number(f.siTuiLayers) || 0) >= JIUSI_SITUI_MAX) raw *= 1.45;
 
-    const dmg = Math.max(0, Math.round(
+    let dmg = Math.max(0, Math.round(
       raw * COMPANION_DAMAGE_SCALE *
       (Number(f.damageDealtMult) > 0 ? Number(f.damageDealtMult) : 1) *
-      (Number(cur.damageTakenMult) > 0 ? Number(cur.damageTakenMult) : 1) *
+      getFighterEffectiveDamageTakenMult(cur) *
       ((yiji.triggered && cur.zhuXieBiYi) ? 0.5 : 1) * 10
     ) / 10);
+    if (flatDRPool > 0 && dmg > 0) {
+      const drCut = Math.min(dmg, flatDRPool);
+      dmg = Math.round((dmg - drCut) * 10) / 10;
+      flatDRPool = Math.max(0, flatDRPool - drCut);
+      flatDRReducedTotal += drCut;
+    }
     const res = dealSegmentDamage(battle.enemies, cur, dmg);
     absorbedTotal += res.absorbed;
     dmgTotal += res.applied;
@@ -1894,7 +2261,7 @@ function doCompanionAction(f, followUpSkillId = '') {
   if (hitSegments <= 0) {
     addLog(`${f.name} 施展【${spec.name}】，被尽数闪避。`, '');
     if (isCompShanjun && yiji.triggered && f.hp > 0) grantShanjunStack(f, 1);
-    applyCompleteAttackDefenseReactions({ attacker: f, defender: firstTarget, defenderHadEvaBuff, defenderHadYuxuShield, hitSegments: 0, missSegments });
+    applyCompleteAttackDefenseReactions({ attacker: f, defender: firstTarget, defenderHadEvaBuff, defenderHadYuxuShield, defenderHadLubuJinshen, hitSegments: 0, missSegments, damageApplied: 0, isCounter: false });
     if (typeof storyBattleAfterAttack === 'function') {
       storyBattleAfterAttack({
         attacker: f,
@@ -1909,6 +2276,7 @@ function doCompanionAction(f, followUpSkillId = '') {
     if (missSegments) detail.push(`${missSegments}段被闪避`);
     if (shanjunSureHit) detail.push('必定命中');
     if (yiji.triggered) detail.push(`一击制敌 ×${yiji.mult.toFixed(2)}`);
+    if (flatDRReducedTotal > 0) detail.push(`减伤抵扣 ${fmtNum(Math.round(flatDRReducedTotal * 10) / 10)} 点`);
     if (absorbedTotal > 0) detail.push(`浩然气化去 ${fmtNum(absorbedTotal)} 点`);
     if (kills.length) detail.push(`击倒 ${[...new Set(kills)].join('、')}`);
     if (touched.size > 1) {
@@ -1929,7 +2297,7 @@ function doCompanionAction(f, followUpSkillId = '') {
       triggerTaiyiJianqiBonusHits(f, battle.enemies, cur || firstTarget, compTaiyiLv);
     }
 
-    applyCompleteAttackDefenseReactions({ attacker: f, defender: firstTarget, defenderHadEvaBuff, defenderHadYuxuShield, hitSegments, missSegments });
+    applyCompleteAttackDefenseReactions({ attacker: f, defender: firstTarget, defenderHadEvaBuff, defenderHadYuxuShield, defenderHadLubuJinshen, hitSegments, missSegments, damageApplied: dmgTotal, isCounter: false });
     if (typeof storyBattleAfterAttack === 'function') {
       storyBattleAfterAttack({
         attacker: f,
@@ -2361,7 +2729,7 @@ function battleStep(dt) {
     if (!ready.length || battle.over) break;
     ready.sort((a, b) => b.bar - a.bar);
     const f = ready[0];
-    f.bar = 0;
+    f.bar = f.chituActive ? 20 : 0;
     doFighterAction(f);
     if (battle.over || !battleRunning) break;
   }

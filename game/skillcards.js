@@ -126,6 +126,23 @@ const SKILL_CARD_BUILDERS = {
     return { rows, unlockHtml: renderUnlockList(SHANJUN_UNLOCKS, lv) };
   },
 
+  fangtian: (s, lv) => {
+    const st = getFangtianStats(lv);
+    const ftMult = getPerLayerMult(getMartialSkillById('fangtian'));
+    const perChangbing = fmtBondStat(10 * ftMult);
+    const perAcc = fmtRate(0.8 * ftMult);
+    const perYiji = fmtBondStat(0.6 * ftMult);
+    const maxJishi = lv >= 50 ? 9 : 6;
+    const rows = `
+      <div class="skill-card-row">类型：<b>${s.type}</b></div>
+      <div class="skill-card-intro">画戟纵横，一往无前，专取千军中一点破绽，势成则锋芒难挡。</div>
+      <div class="skill-card-row">每一重提升：长兵+${perChangbing}、命中率+${perAcc}%、一击制敌+${perYiji}</div>
+      <div class="skill-card-row">伤害次数：<b>${st.hits}</b>　伤害倍率：<b>${st.multiplier}</b></div>
+      <div class="skill-card-row">当前加成：长兵 <b>+${fmtBondStat(getFangtianChangbingBonus(lv))}</b>　命中率 <b>+${fmtRate(getFangtianAccuracyBonus(lv) * 100)}%</b>　一击制敌 <b>+${fmtBondStat(getFangtianYijiBonus(lv))}</b></div>
+      <div class="skill-card-row">【戟势】：触发一击制敌时叠加 1 层（上限 <b>${maxJishi}</b> 层），每层使本招式伤害 <b>+8%</b>、一击制敌 <b>+5</b>${lv >= 10 ? '、命中率 <b>+3%</b>' : ''}${lv >= 20 ? '；触发一击制敌时额外追击 1 段【画戟穿阵】（0.40 倍率）' : ''}${lv >= 35 ? '；满 6 层时破甲无视目标 30% 减伤' : ''}${lv >= 50 ? '；持有【虎牢金身】触发一击制敌时必定命中且伤害 +25%' : ''}</div>`;
+    return { rows, unlockHtml: renderUnlockList(FANGTIAN_UNLOCKS, lv) };
+  },
+
   feishipo: (s, lv) => {
     const st = getFeishipoStats(lv);
     const fsMult = getPerLayerMult(getMartialSkillById('feishipo'));
@@ -151,6 +168,32 @@ const SKILL_CARD_BUILDERS = {
       <div class="skill-card-intro">以铁匠锤锻之法熬炼筋骨，一锤一火皆入皮肉。炉火不熄，肉身不坏。</div>
       <div class="skill-card-row">每一重提升：体魄+${perLayerCon}</div>`;
     return { rows, unlockHtml: renderUnlockList(QIANGSHEN_UNLOCKS, lv) };
+  },
+
+  hulao: (s, lv) => {
+    const hlMult = getPerLayerMult(getMartialSkillById('hulao'));
+    const perCon = fmtBondStat(12 * hlMult);
+    const perDR = fmtBondStat(10 * hlMult);
+    const perEva = fmtRate(0.4 * hlMult);
+    const maxTiebi = lv >= 50 ? 9 : 6;
+    const rootBonus = getHulaoRootBonus(lv);
+    const regenBonus = getHulaoHpRegenBonus(lv);
+    const yijiBonus = getHulaoYijiBonus(lv);
+    const extraParts = [
+      `体魄 <b>+${fmtBondStat(getHulaoConBonus(lv))}</b>${lv >= 50 ? '（五十重总体魄 ×1.12）' : ''}`,
+      `固定减伤 <b>+${fmtBondStat(getHulaoDRBonus(lv))}</b>`,
+      `闪避率 <b>+${fmtRate(getHulaoEvasionBonus(lv) * 100)}%</b>`
+    ];
+    if (rootBonus > 0) extraParts.push(`根骨 <b>+${fmtBondStat(rootBonus)}</b>`);
+    if (regenBonus > 0) extraParts.push(`气血恢复 <b>+${fmtBondStat(regenBonus)}/秒</b>`);
+    if (yijiBonus > 0) extraParts.push(`一击制敌 <b>+${fmtBondStat(yijiBonus)}</b>`);
+    const rows = `
+      <div class="skill-card-row">类型：<b>${s.type}</b></div>
+      <div class="skill-card-intro">仿虎牢关前独战群雄之势，身如铁壁屹立不倒，守中藏杀。</div>
+      <div class="skill-card-row">每一重提升：体魄+${perCon}、固定减伤+${perDR}、闪避率+${perEva}%</div>
+      <div class="skill-card-row">当前加成：${extraParts.join('　')}</div>
+      <div class="skill-card-row">【铁壁】：开场自带 1 层（上限 <b>${maxTiebi}</b> 层），每受击 3 次或触发一击制敌叠 1 层，每层降低受到的最终伤害 <b>4%</b>${lv >= 10 ? '；【铁壁】≥3 层时一击制敌 <b>+15</b>' : ''}${lv >= 20 ? (lv >= 50 ? '；触发一击制敌直接凝成【虎牢金身】（下次受击最终伤害 -35%）' : '；触发一击制敌且【铁壁】≥2 层时消耗 2 层化作【虎牢金身】（下次受击最终伤害 -35%）') : ''}${lv >= 35 ? '；持有【铁壁】受击时反叠 1 层【戟势】' : ''}</div>`;
+    return { rows, unlockHtml: renderUnlockList(HULAO_UNLOCKS, lv) };
   },
 
   huomai: (s, lv) => {
@@ -219,6 +262,35 @@ const SKILL_CARD_BUILDERS = {
       <div class="skill-card-row">当前内力增速：<b>${rowRate(getYinjianRatePerMin(lv))}/分钟</b>　体魄加成：<b>+${fmtBondStat(getYinjianConBonus(lv))}</b></div>
       <div class="skill-card-row">当前加成：延绵不绝 <b>+${fmtBondStat(getYinjianMianmianBonus(lv))}</b>　一击制敌 <b>+${fmtBondStat(getYinjianYijiBonus(lv))}</b>${getYinjianNeiLiBonus(lv) > 0 ? `　内力 <b>+${fmtBondStat(getYinjianNeiLiBonus(lv))}</b>` : ''}</div>`;
     return { rows, unlockHtml: renderUnlockList(YINJIAN_UNLOCKS, lv) };
+  },
+
+  feijiang: (s, lv) => {
+    const rowRate = (v) => (v >= 0.1 ? fmtRate(v) : v.toFixed(4).replace(/0+$/, '').replace(/\.$/, ''));
+    const fjMult = getPerLayerMult(getMartialSkillById('feijiang'));
+    const perCon = fmtBondStat(10 * fjMult);
+    const perRate = FEIJIANG_RATE_PER_LEVEL * fjMult;
+    const perMian = fmtBondStat(0.6 * fjMult);
+    const perYiji = fmtBondStat(0.5 * fjMult);
+    const neiBonus = getFeijiangNeiLiBonus(lv);
+    const rootBonus = getFeijiangRootBonus(lv);
+    const xiejinBonus = getFeijiangXiejinBonus(lv);
+    const drBonus = getFeijiangDRBonus(lv);
+    const extraParts = [
+      `延绵不绝 <b>+${fmtBondStat(getFeijiangMianmianBonus(lv))}</b>`,
+      `一击制敌 <b>+${fmtBondStat(getFeijiangYijiBonus(lv))}</b>`
+    ];
+    if (neiBonus > 0) extraParts.push(`内力 <b>+${fmtBondStat(neiBonus)}</b>`);
+    if (rootBonus > 0) extraParts.push(`根骨 <b>+${fmtBondStat(rootBonus)}</b>`);
+    if (xiejinBonus > 0) extraParts.push(`卸劲归元 <b>+${fmtBondStat(xiejinBonus)}</b>`);
+    if (drBonus > 0) extraParts.push(`固定减伤 <b>+${fmtBondStat(drBonus)}</b>`);
+    const rows = `
+      <div class="skill-card-row">类型：<b>${s.type}</b></div>
+      <div class="skill-card-intro">沙场飞将行军吐纳法门，气沉丹田而势如惊雷，以战养战，愈斗愈烈。</div>
+      <div class="skill-card-row">每一重提升：体魄 <b>+${perCon}</b>、内力增速 <b>+${rowRate(perRate)}/分钟</b>、延绵不绝 <b>+${perMian}</b>、一击制敌 <b>+${perYiji}</b></div>
+      <div class="skill-card-row">当前内力增速：<b>${rowRate(getFeijiangRatePerMin(lv))}/分钟</b>　体魄加成：<b>+${fmtBondStat(getFeijiangConBonus(lv))}</b></div>
+      <div class="skill-card-row">当前加成：${extraParts.join('　')}</div>
+      <div class="skill-card-row">【战息】：开场自带 1 层【戟势】；触发一击制敌时回复造成伤害的 <b>${lv >= 35 ? '18%' : '12%'}</b> 气血${lv >= 10 ? '，并令行动条前进 <b>10%</b>' : ''}${lv >= 20 ? '；每层【戟势】额外提供延绵不绝 <b>+3</b>、卸劲归元 <b>+3</b>' : ''}${lv >= 35 ? '，并强化【铁壁】每层减伤效果 <b>+5%</b>' : ''}${lv >= 50 ? '；满 6 层【戟势】出手附带【飞将余劲】震伤' : ''}</div>`;
+    return { rows, unlockHtml: renderUnlockList(FEIJIANG_UNLOCKS, lv) };
   },
 
   qingyuan: (s, lv) => {
@@ -541,6 +613,9 @@ function buildDanshengTechniqueCard() {
   const paintCfgLabel = typeof getPaintingConfigSummary === 'function'
     ? getPaintingConfigSummary()
     : '尚未选定绘画对象 · 点击配置';
+  const drawnCount = typeof getPaintingsDrawnCount === 'function' ? getPaintingsDrawnCount() : 0;
+  const paintExpPerSec = typeof getPaintingExpPerSec === 'function' ? getPaintingExpPerSec() : 0;
+  const paintExpStr = typeof fmtExpNum === 'function' ? fmtExpNum(paintExpPerSec, true) : paintExpPerSec.toFixed(2);
   return `<div class="skill-card">
     <div class="skill-card-name">丹生（Lv.${lv}）</div>
     <div class="skill-card-row">升级经验：<b>${expStr} / ${needStr}</b></div>
@@ -549,6 +624,7 @@ function buildDanshengTechniqueCard() {
     <div class="skill-card-row">悟性修炼加成：<b>${formatPercent(getDanshengExpMultiplier())}</b></div>
     <div class="skill-card-row">当前技艺经验独立倍率：<b>×${techMult.toFixed(2)}</b>　经验需求减免：<b>-${Math.round(getDanshengExpNeedReduction(lv) * 100)}%</b></div>
     <div class="skill-card-row">当前绘画速度：<b>${100 + lv}%</b>（单幅耗时约 ${durLabel}）</div>
+    <div class="skill-card-row">绘画经验获取：<b>${paintExpStr} / 秒</b>　累计完成画作：<b>${drawnCount} 幅</b></div>
     <button type="button" class="dansheng-paint-box" id="danshengPaintConfigBox" onclick="openPaintingConfigModal()">
       <span class="dansheng-paint-box-title">绘 画 设 定</span>
       <span class="dansheng-paint-box-val">${escapeHtml(paintCfgLabel)}</span>

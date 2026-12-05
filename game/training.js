@@ -13,7 +13,10 @@ const SKILL_REQUIREMENTS = {
   yuxu: { '悟性': 120, '定力': 120, '内力': 10000 },
   shanjun: { '刀法': 220, '悟性': 90, '内力': 3000 },
   xiaozui: { '悟性': 100, '定力': 80, '内力': 3000 },
-  yinjian: { '根骨': 120, '定力': 90, '内力': 5000 }
+  yinjian: { '根骨': 120, '定力': 90, '内力': 5000 },
+  fangtian: { '长兵': 120, '体魄': 80 },
+  feijiang: { '体魄': 100, '根骨': 60, '内力': 1000 },
+  hulao: { '体魄': 120, '根骨': 70 }
 };
 const SKILL_TYPES = ['招式','轻功','外功','内功'];
 
@@ -37,7 +40,10 @@ const SKILL_DIFFICULTY = {
   yuxu: 2.65,
   shanjun: 2.20,
   xiaozui: 2.15,
-  yinjian: 2.40
+  yinjian: 2.40,
+  fangtian: 1.80,
+  feijiang: 1.85,
+  hulao: 1.65
 };
 const SKILL_DEFAULT_DIFFICULTY = 1.00;
 

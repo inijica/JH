@@ -67,12 +67,21 @@ const player = {
   poison: 0,
   medicineLessonCount: 0,
   cookCount: 0,
+  paintingsDrawn: 0,
+  totalPlayMs: 0,
+  minigameStats: {
+    tetris: { bestScore: 0, bestTime: 0, plays: 0 },
+    shaft: { bestScore: 0, bestTime: 0, plays: 0 },
+    waterfall: { bestScore: 0, bestTime: 0, plays: 0 },
+    inkslash: { bestScore: 0, bestTime: 0, plays: 0 }
+  },
   bonusHpRegen: 0,
   bonusDR: 0,
+  bonusYiji: 0,
   offlineEarnings: true,
   offlineBonusMs: 0,
   offlineBonusPaused: false,
-  dream: { cleared: {} },
+  dream: { cleared: {}, specialClears: {} },
   teachCd: {},
   maxHp: 0,
   hp: 0,
@@ -295,7 +304,19 @@ function getTotalComp() {
 
 /* ================= 技艺 · 丹生 与 绘画系统 ================= */
 const PAINTING_BASE_DURATION_MS = 15 * 60 * 1000;
-const XIE_PAINT_LESSON_CD_MS = 1200 * 1000;
+const XIE_PAINT_LESSON_CD_MS = 10 * 60 * 1000;
+
+function getPaintingsDrawnCount() {
+  const n = Number(player.paintingsDrawn);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+}
+function getPaintingExpPerSec() {
+  const lv = getDanshengLevel();
+  const drawn = getPaintingsDrawnCount();
+  const compBonus = 1 + getTotalComp() * 0.03;
+  const techMult = getDanshengTechExpMult();
+  return (10 + lv * 2 + drawn) * compBonus * techMult / 60;
+}
 
 function getDanshengTechnique() {
   return (player.techniques || []).find(x => x && x.id === 'dansheng') || null;
@@ -367,7 +388,7 @@ function getMaxCompanionSlots() {
   if (lv >= 50) return 2;
   return 1;
 }
-function addDanshengExp(amount) {
+function addDanshengExp(amount, skipSave = false) {
   const t = getDanshengTechnique();
   if (!t || !(amount > 0)) return 0;
   t.exp = (Number(t.exp) || 0) + amount;
@@ -383,7 +404,7 @@ function addDanshengExp(amount) {
     if (typeof renderBondPanel === 'function') renderBondPanel();
   }
   if (typeof renderTechniques === 'function') renderTechniques();
-  saveGame();
+  if (!skipSave || gainedLevels > 0) saveGame();
   return gainedLevels;
 }
 function ensurePaintingState() {
@@ -469,12 +490,11 @@ function stopPainting(silent = false) {
 function completeOnePainting(charId, styleKey) {
   const def = getBondCharDef(charId);
   const st = (typeof PAINTING_STYLES === 'object' && PAINTING_STYLES[styleKey]) || { id: 'chuchen', name: '出尘' };
+  player.paintingsDrawn = getPaintingsDrawnCount() + 1;
   if (typeof addItem === 'function') {
     addItem('portrait', 1, { charId: def.id, style: st.id });
   }
-  const expGain = Math.max(1, Math.round(250 * getDanshengExpMultiplier()));
-  addDanshengExp(expGain);
-  addIntel(`你绘成了一幅【${def.name}的画像（${st.name}）】，丹生经验 +${typeof fmtExpRound === 'function' ? fmtExpRound(expGain) : expGain}。`, 'good');
+  addIntel(`你绘成了一幅【${def.name}的画像（${st.name}）】（累计已完成 ${player.paintingsDrawn} 幅）。`, 'good');
   if (typeof renderBag === 'function') renderBag();
 }
 function paintingTick() {
@@ -489,6 +509,8 @@ function paintingTick() {
   const dt = Math.max(0, now - p.lastTickAt);
   p.lastTickAt = now;
   if (dt <= 0) return;
+  const expGain = getPaintingExpPerSec() * (dt / 1000);
+  if (expGain > 0) addDanshengExp(expGain, true);
   p.progressMs += dt;
   const unlocked = getUnlockedBondCharIds();
   if (!p.targetId || !unlocked.includes(p.targetId)) {
@@ -587,7 +609,9 @@ function startXiePaintLesson() {
   const cdAt = Number((player.teachCd || {}).xiePaintLesson) || 0;
   const cdLeft = Math.max(0, cdAt - Date.now());
   if (cdLeft > 0) {
-    showToast(`刚请教过绘画呢，过${Math.ceil(cdLeft / 1000)}s再来吧`, 1000);
+    const leftSec = Math.ceil(cdLeft / 1000);
+    const leftStr = typeof fmtDurationCN === 'function' ? fmtDurationCN(leftSec) : `${leftSec}秒`;
+    showToast(`刚请教过绘画呢，过${leftStr}再来吧`, 1500);
     return;
   }
   ensureDanshengTechnique();
@@ -627,7 +651,88 @@ function hasJieniu() {
 /* 烹饪系统见 cooking.js */
 /* 武功修炼见 training.js */
 let lastStudyTickAt = typeof getGameClockMs === 'function' ? getGameClockMs() : Date.now();
+let lastPlayTimeRealAt = Date.now();
+
+function tickOnlinePlayTime() {
+  const realNow = Date.now();
+  const realDt = Math.max(0, realNow - lastPlayTimeRealAt);
+  lastPlayTimeRealAt = realNow;
+  if (!player.surname) return;
+  /* 仅记录在线游玩时长，单次步长封顶 5 秒以排除系统休眠或离线间隙 */
+  player.totalPlayMs = (Number(player.totalPlayMs) || 0) + Math.min(realDt, 5000);
+}
+
+function formatTotalPlayTime(ms) {
+  const totalSec = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
+  const days = Math.floor(totalSec / 86400);
+  const hours = Math.floor((totalSec % 86400) / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  const parts = [];
+  if (days > 0) parts.push(`${days} 天`);
+  if (hours > 0 || days > 0) parts.push(`${hours} 小时`);
+  if (mins > 0 || hours > 0 || days > 0) parts.push(`${mins} 分`);
+  parts.push(`${secs} 秒`);
+  return parts.join(' ');
+}
+
+function ensureMinigameStats() {
+  if (!player.minigameStats || typeof player.minigameStats !== 'object') {
+    player.minigameStats = {};
+  }
+  ['tetris', 'shaft', 'waterfall', 'inkslash'].forEach(k => {
+    const s = player.minigameStats[k];
+    if (!s || typeof s !== 'object') {
+      player.minigameStats[k] = { bestScore: 0, bestTime: 0, plays: 0 };
+    } else {
+      s.bestScore = Number.isFinite(Number(s.bestScore)) && Number(s.bestScore) >= 0 ? Number(s.bestScore) : 0;
+      s.bestTime = Number.isFinite(Number(s.bestTime)) && Number(s.bestTime) >= 0 ? Number(s.bestTime) : 0;
+      s.plays = Number.isFinite(Number(s.plays)) && Number(s.plays) >= 0 ? Math.floor(Number(s.plays)) : 0;
+    }
+  });
+  return player.minigameStats;
+}
+
+function renderStatsPanel() {
+  const ptEl = $('st-playtime');
+  if (ptEl) ptEl.textContent = formatTotalPlayTime(player.totalPlayMs);
+  const charEl = $('st-character');
+  if (charEl) {
+    const full = (player.surname || '') + (player.givenName || '');
+    charEl.textContent = full ? (player.zi ? `${full}（字${player.zi}）` : full) : '—';
+  }
+  const skEl = $('st-skills');
+  if (skEl) skEl.textContent = `${Array.isArray(player.skills) ? player.skills.length : 0} 门`;
+  const techEl = $('st-techs');
+  if (techEl) {
+    const lifeTechs = (player.techniques || []).filter(t => t && ['fishing', 'paoding', 'farmer', 'dansheng'].includes(t.id));
+    techEl.textContent = `${lifeTechs.length} 项`;
+  }
+  const paintEl = $('st-paintings');
+  if (paintEl) paintEl.textContent = `${getPaintingsDrawnCount()} 幅`;
+  const cookEl = $('st-cooks');
+  if (cookEl) cookEl.textContent = `${Math.max(0, Math.floor(Number(player.cookCount) || 0))} 次`;
+  const mg = ensureMinigameStats();
+  const tbEl = $('st-tetris-best');
+  if (tbEl) tbEl.textContent = mg.tetris.bestScore.toFixed(1);
+  const ttEl = $('st-tetris-time');
+  if (ttEl) ttEl.textContent = `${mg.tetris.bestTime.toFixed(1)} 秒`;
+  const sbEl = $('st-shaft-best');
+  if (sbEl) sbEl.textContent = mg.shaft.bestScore.toFixed(1);
+  const stEl = $('st-shaft-time');
+  if (stEl) stEl.textContent = `${mg.shaft.bestTime.toFixed(1)} 秒`;
+  const wbEl = $('st-waterfall-best');
+  if (wbEl) wbEl.textContent = mg.waterfall.bestScore.toFixed(1);
+  const wtEl = $('st-waterfall-time');
+  if (wtEl) wtEl.textContent = `${mg.waterfall.bestTime.toFixed(1)} 秒`;
+  const ibEl = $('st-inkslash-best');
+  if (ibEl) ibEl.textContent = mg.inkslash.bestScore.toFixed(1);
+  const itEl = $('st-inkslash-time');
+  if (itEl) itEl.textContent = `${mg.inkslash.bestTime.toFixed(1)} 秒`;
+}
+
 setInterval(()=>{
+  tickOnlinePlayTime();
   const studyNow = typeof getGameClockMs === 'function' ? getGameClockMs() : Date.now();
   const studyDt = Math.max(0, (studyNow - lastStudyTickAt) / 1000);
   lastStudyTickAt = studyNow;
@@ -641,11 +746,17 @@ setInterval(()=>{
   if (!$('skillTab').classList.contains('hidden')) renderSkills();
   const bt = $('bondTab');
   if (bt && !bt.classList.contains('hidden')) renderBondPanel();
+  const st = $('statsTab');
+  if (st && !st.classList.contains('hidden')) renderStatsPanel();
   if (player.surname) saveGame();
 },1000);
 
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) return;
+  if (document.hidden) {
+    if (typeof pauseMinigameIfActive === 'function') pauseMinigameIfActive();
+    return;
+  }
+  lastPlayTimeRealAt = Date.now();
   trainingTick();
   paintingTick();
   neiLiTick();
@@ -1838,7 +1949,10 @@ const BOND_SKILL_TEACH = {
   yuxu: { name: '玉虚功', type: '内功', select: '内功' },
   shanjun: { name: '山君啸月', type: '刀法', select: '招式' },
   xiaozui: { name: '笑醉九溪', type: '轻功', select: '轻功' },
-  yinjian: { name: '饮涧功', type: '内功', select: '内功' }
+  yinjian: { name: '饮涧功', type: '内功', select: '内功' },
+  fangtian: { name: '方天画戟法', type: '长兵', select: '招式' },
+  feijiang: { name: '飞将吐纳诀', type: '内功', select: '内功' },
+  hulao: { name: '虎牢铁壁功', type: '外功', select: '外功' }
 };
 
 const BOND_SKILL_STARS = BOND_CHAR.skillStars;
@@ -2075,6 +2189,10 @@ function getBondNeiLiRatePerMin(charId = 'xiaPuying') {
   const yinjianLv = Math.floor(Number(b.levels.yinjian) || 0);
   if (yinjianLv > 0 && typeof YINJIAN_RATE_PER_LEVEL === 'number') {
     perMin += (yinjianLv * YINJIAN_RATE_PER_LEVEL) * luckMult;
+  }
+  const feijiangLv = Math.floor(Number(b.levels.feijiang) || 0);
+  if (feijiangLv > 0 && typeof FEIJIANG_RATE_PER_LEVEL === 'number') {
+    perMin += (feijiangLv * FEIJIANG_RATE_PER_LEVEL) * luckMult;
   }
   return perMin * (1 + getBondValue(charId) / 500);
 }
@@ -2437,7 +2555,7 @@ function startBondSpar(charId = selectedBondCharId) {
   player.maxHp = getMaxHp();
   player.hp = player.maxHp;
   battle.enemies = sealFighters('enemy', [makeBondSparEnemy(cid)]);
-  battle.allies = buildAllyTeam([cid]);
+  battle.allies = buildAllyTeam([cid], false);
   battle.over = false;
   battle.logs = [];
   battle.pozhan = 0;
@@ -3365,6 +3483,31 @@ function getBondExtraMartialStats(charId = 'xiaPuying') {
       if (lv >= 50) { extra.neili += 3000; extra.con += 350; extra.hpRegen += 350; extra.root += 20; }
       return;
     }
+    if (id === 'fangtian') {
+      extra.changbing += lv * 10 + (lv >= 10 ? 60 : 0) + (lv >= 35 ? 180 : 0);
+      extra.accuracy += lv * 0.008;
+      extra.yijiPoints += lv * 0.6 + (lv >= 10 ? 10 : 0) + (lv >= 35 ? 20 : 0) + (lv >= 50 ? 35 : 0);
+      return;
+    }
+    if (id === 'feijiang') {
+      extra.con += lv * 10 + (lv >= 20 ? 120 : 0) + (lv >= 50 ? 350 : 0);
+      if (lv >= 10) { extra.neili += 350; extra.root += 8; extra.xiejinPoints += 10; }
+      if (lv >= 20) { extra.neili += 800; extra.yijiPoints += 15; }
+      if (lv >= 35) { extra.neili += 1600; extra.yijiPoints += 20; }
+      if (lv >= 50) { extra.neili += 3000; extra.root += 15; extra.yijiPoints += 30; }
+      extra.yijiPoints += lv * 0.5;
+      extra.mianmianPoints += lv * 0.6;
+      return;
+    }
+    if (id === 'hulao') {
+      extra.con += lv * 12 + (lv >= 10 ? 80 : 0) + (lv >= 20 ? 160 : 0) + (lv >= 50 ? 400 : 0);
+      if (lv >= 10) extra.hpRegen += 40;
+      if (lv >= 20) extra.root += 10;
+      if (lv >= 35) { extra.hpRegen += 100; extra.yijiPoints += 20; }
+      extra.evasion += lv * 0.004;
+      if (lv >= 50) extra.conMult *= 1.12;
+      return;
+    }
 
     const playerSkill = mine.find(s => s && s.id === id);
     if (!playerSkill || typeof skillMatchesCategory !== 'function') return;
@@ -4248,6 +4391,16 @@ function loadGame() {
     if (data.player.cookCount === undefined) player.cookCount = 0;
     if (!Number.isFinite(Number(player.cookCount)) || Number(player.cookCount) < 0) player.cookCount = 0;
     if (!Array.isArray(player.inventory)) player.inventory = [];
+    if (data.player.paintingsDrawn === undefined) {
+      player.paintingsDrawn = player.inventory.reduce((acc, it) => (
+        it && it.id === 'portrait' ? acc + Math.max(0, Number(it.qty) || 0) : acc
+      ), 0);
+    }
+    if (!Number.isFinite(Number(player.paintingsDrawn)) || Number(player.paintingsDrawn) < 0) player.paintingsDrawn = 0;
+    player.paintingsDrawn = Math.floor(Number(player.paintingsDrawn));
+    if (!Number.isFinite(Number(player.totalPlayMs)) || Number(player.totalPlayMs) < 0) player.totalPlayMs = 0;
+    ensureMinigameStats();
+    lastPlayTimeRealAt = Date.now();
     player.inventory = player.inventory.filter(s =>
       s && ITEM_DEFS[s.id] && s.qty > 0
     );
@@ -4316,12 +4469,14 @@ function loadGame() {
     if (typeof player.speed !== 'number') player.speed = 0.15;
     if (!Number.isFinite(Number(player.bonusHpRegen)) || Number(player.bonusHpRegen) < 0) player.bonusHpRegen = 0;
     if (!Number.isFinite(Number(player.bonusDR)) || Number(player.bonusDR) < 0) player.bonusDR = 0;
+    if (!Number.isFinite(Number(player.bonusYiji)) || Number(player.bonusYiji) < 0) player.bonusYiji = 0;
     if (typeof player.offlineEarnings !== 'boolean') player.offlineEarnings = true;
     const savedBonusMs = Number(player.offlineBonusMs);
     player.offlineBonusMs = Number.isFinite(savedBonusMs) && savedBonusMs > 0 ? savedBonusMs : 0;
     player.offlineBonusPaused = Boolean(player.offlineBonusPaused);
     if (!player.dream || typeof player.dream !== 'object') player.dream = {};
     if (!player.dream.cleared || typeof player.dream.cleared !== 'object') player.dream.cleared = {};
+    if (!player.dream.specialClears || typeof player.dream.specialClears !== 'object') player.dream.specialClears = {};
     if (!player.npcLevels || typeof player.npcLevels !== 'object') player.npcLevels = {};
     if (!player.sparCd || typeof player.sparCd !== 'object') player.sparCd = {};
     Object.keys(player.sparCd).forEach(k => {
@@ -4472,6 +4627,16 @@ function resetGame() {
     player.farm = typeof defaultFarmState === 'function' ? defaultFarmState() : { plots: [] };
     player.medicineLessonCount = 0;
     player.cookCount = 0;
+    player.paintingsDrawn = 0;
+    player.totalPlayMs = 0;
+    player.minigameStats = {
+      tetris: { bestScore: 0, bestTime: 0, plays: 0 },
+      shaft: { bestScore: 0, bestTime: 0, plays: 0 },
+      waterfall: { bestScore: 0, bestTime: 0, plays: 0 },
+      inkslash: { bestScore: 0, bestTime: 0, plays: 0 }
+    };
+    lastPlayTimeRealAt = Date.now();
+    if (typeof stopMinigameHard === 'function') stopMinigameHard();
     player.changbing = 0;
     player.qimen = 0;
     player.hidden = 0;
@@ -4577,12 +4742,13 @@ function resetGame() {
     player.speed = 0.15;
     player.bonusHpRegen = 0;
     player.bonusDR = 0;
+    player.bonusYiji = 0;
     player.offlineEarnings = true;
     player.offlineBonusMs = 0;
     player.offlineBonusPaused = false;
     if (typeof resetOfflineClock === 'function') resetOfflineClock();
     if (typeof updateOfflineBonusUI === 'function') updateOfflineBonusUI();
-    player.dream = { cleared: {} };
+    player.dream = { cleared: {}, specialClears: {} };
     player.npcLevels = {};
     player.sparCd = {};
     player.teachCd = {};
@@ -4984,7 +5150,15 @@ function switchTab(tab) {
   $('bondTab').classList.toggle('hidden', tab !== 'bond');
   $('dreamTab').classList.toggle('hidden', tab !== 'dream');
   $('bagTab').classList.toggle('hidden', tab !== 'bag');
+  const statsTabEl = $('statsTab');
+  if (statsTabEl) statsTabEl.classList.toggle('hidden', tab !== 'stats');
   $('settingsTab').classList.toggle('hidden', tab !== 'settings');
+  const mgTabEl = $('minigameTab');
+  if (mgTabEl) mgTabEl.classList.toggle('hidden', tab !== 'minigame');
+
+  if (tab !== 'minigame' && typeof pauseMinigameIfActive === 'function') {
+    pauseMinigameIfActive();
+  }
 
   if (tab === 'main') renderMainTab();
   if (tab === 'attr') updateAttrUI();
@@ -4993,7 +5167,9 @@ function switchTab(tab) {
   if (tab === 'bag') renderBag();
   if (tab === 'bond') renderBondPanel();
   if (tab === 'dream') renderDreamPanel();
+  if (tab === 'stats') renderStatsPanel();
   if (tab === 'settings') renderSettings();
+  if (tab === 'minigame' && typeof renderMinigameTab === 'function') renderMinigameTab();
 
   if (tab === 'battle') {
     if (!battle.enemies.length) {
@@ -5143,9 +5319,19 @@ $('startBtn').addEventListener('click', () => {
   player.poison = 0;
   player.medicineLessonCount = 0;
   player.cookCount = 0;
+  player.paintingsDrawn = 0;
+  player.totalPlayMs = 0;
+  player.minigameStats = {
+    tetris: { bestScore: 0, bestTime: 0, plays: 0 },
+    shaft: { bestScore: 0, bestTime: 0, plays: 0 },
+    waterfall: { bestScore: 0, bestTime: 0, plays: 0 },
+    inkslash: { bestScore: 0, bestTime: 0, plays: 0 }
+  };
+  lastPlayTimeRealAt = Date.now();
   player.neiLi = 0;
   player.bonusHpRegen = 0;
   player.bonusDR = 0;
+  player.bonusYiji = 0;
   player.offlineEarnings = true;
   player.offlineBonusMs = 0;
   player.offlineBonusPaused = false;
@@ -5156,7 +5342,7 @@ $('startBtn').addEventListener('click', () => {
   lastBondNeiLiTime = startClk;
   if (typeof lastNeiLiTime !== 'undefined') lastNeiLiTime = startClk;
   if (typeof lastTrainingClockMs !== 'undefined') lastTrainingClockMs = 0;
-  player.dream = { cleared: {} };
+  player.dream = { cleared: {}, specialClears: {} };
   player.teachCd = {};
   player.trainingActivity = '';
   player.trainingInteractionEfficiency = 0;

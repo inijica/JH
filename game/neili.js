@@ -205,8 +205,70 @@ function getYinjianRatePerMin(level = getYinjianLevel()) {
   return (level * YINJIAN_RATE_PER_LEVEL * mult) * getNeiLiSpeedMultiplier();
 }
 
+/* ================= 飞将吐纳诀 ================= */
+const FEIJIANG_ID = 'feijiang';
+const FEIJIANG_RATE_PER_LEVEL = 0.045;
+const FEIJIANG_UNLOCKS = [
+  { level: 10, desc: '内力 +350，根骨 +8，卸劲归元 +10；每次触发一击制敌时自身行动条前进 10%' },
+  { level: 20, desc: '体魄 +120，内力 +800，一击制敌 +15；每层【戟势】额外提供 3 点延绵不绝与 3 点卸劲归元' },
+  { level: 35, desc: '伤害减免 +150，内力 +1600，一击制敌 +20；一击制敌回血比例提升至 18%，每层【戟势】使【铁壁】减伤效果再增强 5%' },
+  { level: 50, desc: '内力 +3000，体魄 +350，根骨 +15，一击制敌 +30；【戟势】达到 6 层及以上时，每次出手额外释放【飞将余劲】震伤（按内力 × 0.35 结算，享受一击制敌倍率）' }
+];
+
+function getFeijiangSkill() {
+  return (player.skills || []).find(s => s && s.id === FEIJIANG_ID) || null;
+}
+function getFeijiangLevel() {
+  const s = getFeijiangSkill();
+  return s ? Math.max(0, Number(s.level) || 0) : 0;
+}
+function getFeijiangConBonus(level = getFeijiangLevel()) {
+  if (level <= 0) return 0;
+  let bonus = level * 10 * getPerLayerMult(getMartialSkillById('feijiang'));
+  if (level >= 20) bonus += 120;
+  if (level >= 50) bonus += 350;
+  return bonus;
+}
+function getFeijiangNeiLiBonus(level = getFeijiangLevel()) {
+  let bonus = 0;
+  if (level >= 10) bonus += 350;
+  if (level >= 20) bonus += 800;
+  if (level >= 35) bonus += 1600;
+  if (level >= 50) bonus += 3000;
+  return bonus;
+}
+function getFeijiangRootBonus(level = getFeijiangLevel()) {
+  let bonus = 0;
+  if (level >= 10) bonus += 8;
+  if (level >= 50) bonus += 15;
+  return bonus;
+}
+function getFeijiangYijiBonus(level = getFeijiangLevel()) {
+  if (level <= 0) return 0;
+  let bonus = level * 0.5 * getPerLayerMult(getMartialSkillById('feijiang'));
+  if (level >= 20) bonus += 15;
+  if (level >= 35) bonus += 20;
+  if (level >= 50) bonus += 30;
+  return bonus;
+}
+function getFeijiangMianmianBonus(level = getFeijiangLevel()) {
+  if (level <= 0) return 0;
+  return level * 0.6 * getPerLayerMult(getMartialSkillById('feijiang'));
+}
+function getFeijiangXiejinBonus(level = getFeijiangLevel()) {
+  return level >= 10 ? 10 : 0;
+}
+function getFeijiangDRBonus(level = getFeijiangLevel()) {
+  return level >= 35 ? 150 : 0;
+}
+function getFeijiangRatePerMin(level = getFeijiangLevel()) {
+  if (level <= 0) return 0;
+  const mult = getPerLayerMult(getMartialSkillById('feijiang'));
+  return (level * FEIJIANG_RATE_PER_LEVEL * mult) * getNeiLiSpeedMultiplier();
+}
+
 function getNeiLiRatePerMin() {
-  return getTanafaRatePerMin() + getHuomaiRatePerMin() + getYuxuRatePerMin() + getYinjianRatePerMin();
+  return getTanafaRatePerMin() + getHuomaiRatePerMin() + getYuxuRatePerMin() + getYinjianRatePerMin() + getFeijiangRatePerMin();
 }
 function getNeiLiRatePerSec() { return getNeiLiRatePerMin() / 60; }
 
@@ -219,7 +281,7 @@ function getNeiLiBonus() {
   return bonus * getPerLayerMult(getMartialSkillById('tanafa'));
 }
 function getTotalNeiLi() {
-  return player.neiLi + getNeiLiBonus() + getJiusiNeiLiBonus() + getYinjianNeiLiBonus() +
+  return player.neiLi + getNeiLiBonus() + getJiusiNeiLiBonus() + getYinjianNeiLiBonus() + getFeijiangNeiLiBonus() +
     (typeof getCompanionAttrBonus === 'function' ? getCompanionAttrBonus('neiLi') : 0);
 }
 function getNeiLiDamageBonus() { return getTotalNeiLi() * 0.5; }

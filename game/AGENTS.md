@@ -34,6 +34,7 @@ battle-events.js
 dream.js              ← 在 battle-events.js 后、game.js 前；battle.js 软调用其钩子
 offline.js
 skillcards.js
+minigames.js          ← 在 skillcards.js 后、game.js 前
 game.js               ← 启动逻辑必须最后
 ```
 
@@ -61,7 +62,8 @@ game.js               ← 启动逻辑必须最后
 | dream.js | 入梦界面、五狗屠龙阵、连携、首通奖励 | 入梦 |
 | offline.js | 离线奖励时间 / 2 倍速时钟 | 离线 / 加速 |
 | skillcards.js | 武功/技艺卡片文案与渲染 | 技能卡 |
-| game.js | 主流程/角色创建/剧情/羁绊/存档/启动/事件 **(大，禁整读)** | 流程/存档 |
+| minigames.js | 小游戏分页（叠石归元/踏云落渊/飞瀑镇岳/落墨截影）、积分与经验结算 | 小游戏 |
+| game.js | 主流程/角色创建/剧情/羁绊/统计/存档/启动/事件 **(大，禁整读)** | 流程/存档 |
 
 ## 任务路由（先查表，别猜）
 
@@ -140,7 +142,7 @@ const ctx = vm.createContext({
 });
 ctx.window = ctx;          // 浏览器里 window === globalThis
 ctx.globalThis = ctx;
-const files = ['core.js','items.js','npcs.js','npclogic.js','skills.js','bag.js','fishing.js','cooking.js','farm.js','training.js','neili.js','story.js','battle-render.js','battle-strategy.js','battle.js','battle-spar.js','battle-events.js','dream.js','offline.js','skillcards.js','game.js'];
+const files = ['core.js','items.js','npcs.js','npclogic.js','skills.js','bag.js','fishing.js','cooking.js','farm.js','training.js','neili.js','story.js','battle-render.js','battle-strategy.js','battle.js','battle-spar.js','battle-events.js','dream.js','offline.js','skillcards.js','minigames.js','game.js'];
 for (const f of files) vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, { filename: f });
 ```
 

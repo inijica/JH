@@ -74,13 +74,34 @@ function fighterMartialHtml(f) {
   ].join('');
 }
 
+/* 特质单列一行，与武功、战斗状态（buff）分开展示 */
+function fighterTraitsText(f) {
+  if (!f) return '';
+  const traits = [];
+  if (Number(f.wushuangDR) > 0) {
+    traits.push(`【无双】减伤 ${fmtNum(Math.round(f.wushuangDR))}`);
+  }
+  if (f.chituActive) {
+    traits.push('【赤兔】速度 +25% · 起跑 20%');
+  }
+  if (f.guishenActive) {
+    traits.push('【鬼神】吸血 35% · 50%反击 · 一击制敌 +100');
+  }
+  if (Array.isArray(f.traits) && f.traits.length) {
+    f.traits.forEach(t => { if (t) traits.push(String(t)); });
+  }
+  return traits.join(' · ');
+}
+
 function fighterCardHtml(f) {
   const skills = Array.isArray(f.skills) ? f.skills.join(' · ') : '—';
+  const traits = fighterTraitsText(f);
   return `<div class="fighter" data-uid="${escapeHtml(f.uid)}">
     <div class="fighter-name">${escapeHtml(f.name)}</div>
     <div class="fighter-detail">${fighterDetailHtml(f)}</div>
     <div class="fighter-detail fighter-martial">${fighterMartialHtml(f)}</div>
     <div class="fighter-skills">${escapeHtml(skills)}</div>
+    <div class="fighter-traits" style="${traits ? '' : 'display:none'}">${traits ? `特质：${escapeHtml(traits)}` : ''}</div>
     <div class="fighter-state"></div>
     <div class="bar-label"><span>气血</span><span class="fighter-hp-text">0 / 0</span></div>
     <div class="bar"><div class="fill hp-fill"></div></div>
@@ -161,6 +182,15 @@ function fighterStateNotes(f) {
   if (f.zhuXieBiYi) {
     notes.push('诸邪辟易');
   }
+  if (f.lubuJishiLayers !== undefined && Number(f.lubuJishiLayers) > 0) {
+    notes.push(`戟势 ${f.lubuJishiLayers} 层`);
+  }
+  if (f.lubuTiebiLayers !== undefined && Number(f.lubuTiebiLayers) > 0) {
+    notes.push(`铁壁 ${f.lubuTiebiLayers} 层`);
+  }
+  if (f.lubuJinshen) {
+    notes.push('虎牢金身（下次受伤 -35%）');
+  }
   if (f.confused) notes.push('混乱');
   if (f.vulnerable) notes.push('破防');
   if (f.qizhi) notes.push('气滞（行动速度 -0.1）');
@@ -211,6 +241,12 @@ function updateFighterCard(f) {
   if (apText) apText.textContent = Math.min(100, Math.floor(f.bar)) + '%';
   const apFill = el.querySelector('.ap-fill');
   if (apFill) apFill.style.width = Math.min(100, f.bar) + '%';
+  const traitsEl = el.querySelector('.fighter-traits');
+  if (traitsEl) {
+    const traits = fighterTraitsText(f);
+    traitsEl.style.display = traits ? '' : 'none';
+    traitsEl.textContent = traits ? `特质：${traits}` : '';
+  }
   const stateEl = el.querySelector('.fighter-state');
   if (stateEl) stateEl.textContent = fighterStateNotes(f);
   el.classList.toggle('dead', hp <= 0);

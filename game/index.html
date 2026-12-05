@@ -4,10 +4,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>武侠放置</title>
-<meta name="description" content="水墨武侠放置游戏，含修炼、垂钓、烹饪、农田、切磋、羁绊与入梦挑战。">
-<meta property="og:title" content="武侠放置">
-<meta property="og:description" content="水墨武侠放置游戏，含修炼、垂钓、烹饪、农田、切磋、羁绊与入梦挑战。">
+<title>江湖</title>
+<meta name="description" content="江湖——水墨武侠放置游戏，含修炼、垂钓、烹饪、农田、切磋、羁绊与入梦挑战。">
+<meta property="og:title" content="江湖">
+<meta property="og:description" content="江湖——水墨武侠放置游戏，含修炼、垂钓、烹饪、农田、切磋、羁绊与入梦挑战。">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="style.css">
@@ -105,7 +105,9 @@
       <button data-tab="battle">战斗</button>
       <button data-tab="bond">羁绊</button>
       <button data-tab="dream">入梦</button>
+      <button data-tab="stats">统计</button>
       <button data-tab="settings">设置</button>
+      <button data-tab="minigame">小游戏</button>
       <button id="offlineBonusBadge" type="button" class="offline-bonus-badge" style="display:none" title="点击暂停/恢复奖励时间"></button>
     </div>
 
@@ -399,6 +401,32 @@
       </div>
     </div>
 
+    <div id="statsTab" class="tab-content hidden">
+      <div class="attr-wrap">
+        <div class="panel stats-panel">
+          <div class="panel-title">统 计</div>
+          <div class="attr-subtitle">游 玩 时 长</div>
+          <div class="stat-line"><span class="name">总游戏时长</span><b id="st-playtime" class="tabular-num">0 秒</b></div>
+          <p class="setting-hint" style="margin:4px 0 10px">仅记录该存档在线游玩时长，不计算离线时间与加速倍率。</p>
+          <div class="attr-subtitle">江 湖 历 练</div>
+          <div class="stat-line"><span class="name">当前角色</span><b id="st-character">—</b></div>
+          <div class="stat-line"><span class="name">已习得武功</span><b id="st-skills" class="tabular-num">0 门</b></div>
+          <div class="stat-line"><span class="name">已解锁技艺</span><b id="st-techs" class="tabular-num">0 项</b></div>
+          <div class="stat-line"><span class="name">累计完成绘画</span><b id="st-paintings" class="tabular-num">0 幅</b></div>
+          <div class="stat-line"><span class="name">累计烹饪次数</span><b id="st-cooks" class="tabular-num">0 次</b></div>
+          <div class="attr-subtitle">小 游 戏 纪 录</div>
+          <div class="stat-line"><span class="name">叠石归元（内功）· 最高积分</span><b id="st-tetris-best" class="tabular-num">0.0</b></div>
+          <div class="stat-line"><span class="name">叠石归元（内功）· 最长存活</span><b id="st-tetris-time" class="tabular-num">0.0 秒</b></div>
+          <div class="stat-line"><span class="name">踏云落渊（轻功）· 最高积分</span><b id="st-shaft-best" class="tabular-num">0.0</b></div>
+          <div class="stat-line"><span class="name">踏云落渊（轻功）· 最长存活</span><b id="st-shaft-time" class="tabular-num">0.0 秒</b></div>
+          <div class="stat-line"><span class="name">飞瀑镇岳（外功）· 最高积分</span><b id="st-waterfall-best" class="tabular-num">0.0</b></div>
+          <div class="stat-line"><span class="name">飞瀑镇岳（外功）· 最长存活</span><b id="st-waterfall-time" class="tabular-num">0.0 秒</b></div>
+          <div class="stat-line"><span class="name">对影试招（招式）· 最高积分</span><b id="st-inkslash-best" class="tabular-num">0.0</b></div>
+          <div class="stat-line"><span class="name">对影试招（招式）· 最长存活</span><b id="st-inkslash-time" class="tabular-num">0.0 秒</b></div>
+        </div>
+      </div>
+    </div>
+
     <div id="settingsTab" class="tab-content hidden">
       <div class="attr-wrap">
         <div class="panel settings-panel">
@@ -450,6 +478,74 @@
       </div>
     </div>
 
+    <div id="minigameTab" class="tab-content hidden">
+      <div class="minigame-wrap">
+        <div class="minigame-selector" role="tablist" aria-label="小游戏切换">
+          <button type="button" class="minigame-switch-btn active" data-mg="tetris">叠石归元 · 内功</button>
+          <button type="button" class="minigame-switch-btn" data-mg="shaft">踏云落渊 · 轻功</button>
+          <button type="button" class="minigame-switch-btn" data-mg="waterfall">飞瀑镇岳 · 外功</button>
+          <button type="button" class="minigame-switch-btn" data-mg="inkslash">对影试招 · 招式</button>
+          <button type="button" class="minigame-sound-btn" id="mgSoundToggleBtn">音效：关</button>
+        </div>
+
+        <div class="minigame-layout">
+          <div class="panel minigame-stage-panel">
+            <div class="minigame-stage-head">
+              <div class="minigame-stage-title" id="mgStageTitle">叠 石 归 元</div>
+              <div class="minigame-stage-sub" id="mgStageSub">对应当前修炼内功</div>
+            </div>
+            <div class="minigame-canvas-shell">
+              <canvas id="mgCanvas" width="352" height="576"></canvas>
+              <div id="mgOverlay" class="mg-overlay">
+                <div class="mg-overlay-title" id="mgOverlayTitle">叠石归元</div>
+                <div class="mg-overlay-desc" id="mgOverlayDesc">消除横行获取积分，多行连消触发叠乘连击，失败后按积分折算内功修炼经验。</div>
+                <div class="mg-overlay-summary" id="mgOverlaySummary" style="display:none"></div>
+                <button type="button" class="main-btn mg-overlay-btn" id="mgOverlayStartBtn">开 始 游 戏</button>
+              </div>
+            </div>
+            <div class="mg-touch-controls" id="mgTouchControls"></div>
+          </div>
+
+          <div class="panel minigame-info-panel">
+            <div class="panel-title">演 练 详 情</div>
+            <div class="attr-subtitle">对 应 武 功</div>
+            <div class="stat-line"><span class="name" id="mgSkillTypeLabel">当前修炼内功</span><b id="mgSkillName">未选择</b></div>
+            <div class="stat-line"><span class="name">武功难度系数</span><b id="mgSkillDiff" class="tabular-num">1.00</b></div>
+            <div class="stat-line"><span class="name">初始速度系数</span><b id="mgBaseSpeed" class="tabular-num">2.00</b></div>
+            <div class="stat-line"><span class="name">对应修炼速率</span><b id="mgSkillRate" class="tabular-num">0 / 秒</b></div>
+            <div id="mgNoSkillWarn" class="mg-warn" style="display:none">当前未在【武功】界面选择对应修炼武功，本次仅作演练，结算不发放经验。</div>
+
+            <div id="mgNextWrap" class="mg-next-wrap">
+              <div class="attr-subtitle">下 一 奇 石</div>
+              <canvas id="mgNextCanvas" width="120" height="84"></canvas>
+            </div>
+
+            <div class="attr-subtitle">实 时 战 绩</div>
+            <div class="stat-line"><span class="name">存活时间</span><b id="mgStatTime" class="tabular-num">0.0 秒</b></div>
+            <div class="stat-line"><span class="name">当前积分</span><b id="mgStatScore" class="tabular-num">0.0</b></div>
+            <div class="stat-line"><span class="name" id="mgScoreRateLabel">积分获取倍率</span><b id="mgStatScoreRate" class="tabular-num">×1.00</b></div>
+            <div class="stat-line"><span class="name" id="mgSpeedLabel">当前下坠速度</span><b id="mgStatSpeed" class="tabular-num">2.00</b></div>
+            <div class="stat-line" id="mgLinesRow"><span class="name">累计消除行数</span><b id="mgStatLines" class="tabular-num">0 行</b></div>
+            <div class="stat-line" id="mgFloorRow" style="display:none"><span class="name">当前踏落层数</span><b id="mgStatFloor" class="tabular-num">第 1 层</b></div>
+            <div class="stat-line" id="mgStabilityRow" style="display:none"><span class="name">下盘稳度</span><b id="mgStatStability" class="tabular-num">100%</b></div>
+            <div class="stat-line" id="mgFocusRow" style="display:none"><span class="name">剩余心神</span><b id="mgStatFocus" class="tabular-num">4 / 4</b></div>
+            <div class="stat-line" id="mgStreakRow" style="display:none"><span class="name">破招连击</span><b id="mgStatStreak" class="tabular-num">0 连（×1.00）</b></div>
+            <div class="stat-line"><span class="name">预计奖励经验</span><b id="mgStatReward" class="tabular-num">0（0.0 秒）</b></div>
+            <div class="stat-line"><span class="name">历史最高积分</span><b id="mgStatBest" class="tabular-num">0.0</b></div>
+
+            <div class="mg-action-row">
+              <button type="button" class="main-btn" id="mgStartPauseBtn">开 始</button>
+              <button type="button" class="mg-secondary-btn" id="mgRestartBtn">重新开始</button>
+              <button type="button" class="mg-secondary-btn mg-end-btn" id="mgEndBtn" disabled>结束游戏</button>
+            </div>
+
+            <div class="attr-subtitle">规 则 与 操 作</div>
+            <div class="mg-rules" id="mgRulesText"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div id="battleTab" class="tab-content hidden">
       <div class="battle-wrap">
         <div class="battle-log" id="battleLog"></div>
@@ -487,7 +583,7 @@
 
     <div id="dreamTab" class="tab-content hidden">
       <div class="dream-wrap">
-        <div class="dream-tip">你可以在这里进行一些特殊的挑战，挑战可以重复进行，但奖励只会获得一次。</div>
+        <div class="dream-tip">普通入梦挑战可重复进行，但奖励仅首通获得一次；特殊入梦挑战可重复获取奖励，每次胜出后下次奖励递增 25%（叠加），敌方实力亦随之提升。</div>
         <div class="dream-body">
           <div class="dream-list-col">
             <div class="panel dream-list-panel">
@@ -496,7 +592,7 @@
             </div>
           </div>
           <div class="dream-detail-col">
-            <div class="panel dream-detail-panel">
+            <div class="panel dream-detail-panel" id="dreamDetailPanel">
               <div class="dream-detail-head">
                 <div class="dream-detail-title" id="dreamTitle">—</div>
                 <div class="dream-detail-state" id="dreamState"></div>
@@ -752,6 +848,7 @@
 <script src="dream.js"></script>
 <script src="offline.js"></script>
 <script src="skillcards.js"></script>
+<script src="minigames.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

@@ -1,7 +1,12 @@
 /* 入梦 · 特殊挑战（新文件，需在 battle-spar.js 之后、game.js 之前加载）
-   入梦挑战独立于切磋：可重复进行，奖励只发放一次；敌人不会获得修行成长。 */
+   普通入梦挑战：可重复进行，奖励只发放一次；
+   特殊入梦挑战：可重复获取奖励，每次通关后下次奖励 +25%（叠加），敌方属性 +35%（叠乘）、全武功重数 +5。 */
 
 const DREAM_CHAIN_CHANCE = 0.5;
+const DREAM_SPECIAL_REWARD_STEP = 0.25;
+const DREAM_SPECIAL_ATTR_MULT = 1.35;
+const DREAM_SPECIAL_SKILL_STEP = 5;
+const LUBU_BASE_SKILL_LEVEL = 15;
 
 /* 五狗屠龙阵的原始属性（直接写死，不经过 NPC 成长系统） */
 const DREAM_DOG_STATS = {
@@ -194,6 +199,142 @@ function makeGiantWhiteRobeEnemy() {
   };
 }
 
+function getLubuFangtianStats(level) {
+  const lv = Math.max(1, Number(level) || 1);
+  let hits = 2;
+  let multiplier = 0.45;
+  if (lv >= 10) multiplier = 0.58;
+  if (lv >= 20) { hits = 3; multiplier = 0.72; }
+  if (lv >= 35) multiplier = 0.90;
+  if (lv >= 50) multiplier = 1.10;
+  return { hits, multiplier };
+}
+
+function makeLubuEnemy(clears = 0) {
+  const c = Math.max(0, Math.floor(Number(clears) || 0));
+  const attrMult = Math.pow(DREAM_SPECIAL_ATTR_MULT, c);
+  const skillLv = LUBU_BASE_SKILL_LEVEL + c * DREAM_SPECIAL_SKILL_STEP;
+
+  const fangtianLv = skillLv;
+  const feijiangLv = skillLv;
+  const hulaoLv = skillLv;
+
+  /* 初始属性（每次通关成功 ×1.35 叠乘） */
+  let root = 120 * attrMult;
+  const comp = 90 * attrMult;
+  const luck = 40 * attrMult;
+  let con = 500 * attrMult;
+  let neiLi = 1200 * attrMult;
+  let changbing = 450 * attrMult;
+  const otherMartial = 150 * attrMult;
+  const fist = otherMartial;
+  const blade = otherMartial;
+  const sword = otherMartial;
+  const qimen = otherMartial;
+  const hidden = otherMartial;
+
+  /* 1. 长兵：《方天画戟法》被动数值 */
+  changbing += fangtianLv * 10 + (fangtianLv >= 10 ? 60 : 0) + (fangtianLv >= 35 ? 180 : 0);
+  const fangtianAcc = fangtianLv * 0.008;
+  const fangtianYiji = fangtianLv * 0.6 + (fangtianLv >= 10 ? 10 : 0) + (fangtianLv >= 35 ? 20 : 0) + (fangtianLv >= 50 ? 35 : 0);
+
+  /* 2. 内功：《飞将吐纳诀》被动数值 */
+  con += feijiangLv * 10 + (feijiangLv >= 20 ? 120 : 0) + (feijiangLv >= 50 ? 350 : 0);
+  neiLi += (feijiangLv >= 10 ? 350 : 0) + (feijiangLv >= 20 ? 800 : 0) + (feijiangLv >= 35 ? 1600 : 0) + (feijiangLv >= 50 ? 3000 : 0);
+  root += (feijiangLv >= 10 ? 8 : 0) + (feijiangLv >= 50 ? 15 : 0);
+  const feijiangYiji = feijiangLv * 0.5 + (feijiangLv >= 20 ? 15 : 0) + (feijiangLv >= 35 ? 20 : 0) + (feijiangLv >= 50 ? 30 : 0);
+  const feijiangMianmian = feijiangLv * 0.6;
+  const feijiangXiejin = feijiangLv >= 10 ? 10 : 0;
+  const feijiangDR = feijiangLv >= 35 ? 150 : 0;
+
+  /* 3. 外功：《虎牢铁壁功》被动数值 */
+  con += hulaoLv * 12 + (hulaoLv >= 10 ? 80 : 0) + (hulaoLv >= 20 ? 160 : 0) + (hulaoLv >= 50 ? 400 : 0);
+  if (hulaoLv >= 50) con *= 1.12;
+  root += (hulaoLv >= 20 ? 10 : 0);
+  const hulaoEva = hulaoLv * 0.004;
+  const hulaoDR = hulaoLv * 10 + (hulaoLv >= 10 ? 120 : 0) + (hulaoLv >= 20 ? 240 : 0) + (hulaoLv >= 35 ? 400 : 0) + (hulaoLv >= 50 ? 700 : 0);
+  const hpRegen = (hulaoLv >= 10 ? 40 : 0) + (hulaoLv >= 35 ? 100 : 0);
+  const hulaoYiji = hulaoLv >= 35 ? 20 : 0;
+
+  /* 特质【无双】：固定减伤 200，每次挑战成功 ×1.5（叠乘） */
+  const wushuangDR = Math.round(200 * Math.pow(1.5, c) * 100) / 100;
+  const flatDR = Math.round((wushuangDR + hulaoDR + feijiangDR) * 100) / 100;
+
+  /* 无轻功；基础行动速度 4.5（随挑战成功 ×1.35 叠乘），特质【赤兔】提供 +25% 行动速度与行动后 20% 读条起点 */
+  const baseSpeed = Math.round(4.5 * attrMult * 1000) / 1000;
+  const speed = Math.round(baseSpeed * 1.25 * 1000) / 1000;
+  const accuracy = 1.80 + fangtianAcc;
+  const evasion = 0.65 + hulaoEva;
+
+  const maxMartial = Math.max(fist, blade, sword, changbing, qimen, hidden);
+  const yijiPoints = maxMartial / 10 + fangtianYiji + feijiangYiji + hulaoYiji;
+  const xushiPoints = comp * 0.5;
+  const mianmianPoints = root * 0.5 + feijiangMianmian;
+  const shenningPoints = luck * 0.5;
+  const xiejinPoints = neiLi / 100 + feijiangXiejin;
+
+  const ft = getLubuFangtianStats(fangtianLv);
+  const maxHp = Math.round(80 + con * 20);
+
+  return {
+    name: '吕布',
+    npcId: 'lubu',
+    hp: maxHp,
+    maxHp,
+    hpRegen,
+    atk: 0,
+    baseSpeed,
+    speed,
+    con,
+    neiLi,
+    root,
+    comp,
+    luck,
+    fist,
+    blade,
+    sword,
+    changbing,
+    qimen,
+    hidden,
+    medicine: 0,
+    poison: 0,
+    accuracy,
+    evasion,
+    yijiPoints,
+    xushiPoints,
+    mianmianPoints,
+    shenningPoints,
+    xiejinPoints,
+    wushuangDR,
+    flatDR,
+    bonusDR: flatDR,
+    chituActive: true,
+    guishenActive: false,
+    lifestealPct: 0,
+    guishenCounterChance: 0,
+    lubuRevivePending: true,
+    lubuPhase2: false,
+    lubuJustRevived: false,
+    lubuFangtianLevel: fangtianLv,
+    lubuFeijiangLevel: feijiangLv,
+    lubuHulaoLevel: hulaoLv,
+    lubuJishiLayers: 1,
+    lubuTiebiLayers: 1,
+    lubuJinshen: false,
+    lubuHitCount: 0,
+    attack: { name: '方天画戟法', multiplier: ft.multiplier, hits: ft.hits, stat: 'changbing' },
+    skills: [
+      `方天画戟法（${levelToChinese(fangtianLv)}重）`,
+      `飞将吐纳诀（${levelToChinese(feijiangLv)}重）`,
+      `虎牢铁壁功（${levelToChinese(hulaoLv)}重）`
+    ],
+    memory: {},
+    confused: false,
+    isSpar: true,
+    dreamEnemy: true
+  };
+}
+
 /* 挑战数据：新增挑战时照着这里的结构补充即可
    - chain: true 时启用【连携】判定（dreamChainAttackAfter）
    - battleLines: 进入战斗时写入战斗日志的开场台词 */
@@ -292,6 +433,49 @@ const DREAM_CHALLENGES = [
     buildEnemies() {
       return [makeGiantWhiteRobeEnemy()];
     }
+  },
+  {
+    id: 'wushuangFeijiang',
+    name: '无双飞将',
+    special: true,
+    unlocked: true,
+    tagline: '虎牢关风沙漫天，赤兔嘶鸣，画戟寒芒直指苍穹——温侯吕布横戟而立！',
+    lead: '梦境深处战鼓震天，三国第一猛将吕布跨赤兔、擎方天画戟镇守关前。每破一次，战意与威势愈发滔天！',
+    enemies: ['吕布'],
+    battleLines: [
+      { speaker: '吕 布', text: '『大丈夫生居天地间，岂能郁郁久居人下！来者何人，可敢接我方天画戟？』' }
+    ],
+    mechanics(clears) {
+      const c = Math.max(0, Math.floor(Number(clears) || 0));
+      const wushuang = formatDreamScaledVal(200 * Math.pow(1.5, c));
+      return [
+        `特质【无双】：固定伤害减免 ${wushuang} 点（初始 200 点，每次挑战成功 ×1.5 叠乘）。`,
+        '特质【赤兔】：行动速度提升 25%，每次行动后行动条从 20% 起跑。',
+        '【鬼神降世】：首次气血归零时满血复活，失去【赤兔】，觉醒特质【鬼神】（伤害吸血 35%、受击 50% 概率发动 0.5 倍率 1 段普攻反击、一击制敌 +100）。',
+        '长兵《方天画戟法》：触发一击制敌时叠 1 层【戟势】（每层使戟法伤害 +8%、一击制敌 +5；10重起每层额外 +3% 命中）。20重触发一击制敌时追加一段 0.4 倍率【画戟穿阵】；35重满 6 层【戟势】无视目标 30% 减伤；50重上限升至 9 层，持有【虎牢金身】触发一击制敌时必定命中且伤害再 +25%。',
+        '内功《飞将吐纳诀》：开场自带 1 层【戟势】；触发一击制敌时按造成伤害回复 12% 气血（35重升至 18%），10重起同时令行动条前进 10%。20重起每层【戟势】额外提供延绵不绝与卸劲归元各 +3；35重起每层【戟势】使【铁壁】减伤效果提升 5%；50重满 6 层【戟势】出手附带【飞将余劲】震伤。',
+        '外功《虎牢铁壁功》：开场自带 1 层【铁壁】，每受击 3 次或触发一击制敌叠 1 层（每层降低受到的最终伤害 4%）。10重【铁壁】≥3 层时一击制敌 +15；20重触发一击制敌可消耗 2 层化作【虎牢金身】（下次受击最终伤害 -35%，50重不再消耗【铁壁】且上限升至 9 层）；35重持有【铁壁】受击时反叠 1 层【戟势】。'
+      ];
+    },
+    notes: [
+      '陪伴角色会与你一同入梦参战。',
+      '【特殊入梦】奖励可重复获取；每次挑战成功后，下次奖励提升 25%（叠加）。',
+      '每次挑战成功后，敌方基础属性提升 35%（叠乘）、全武功重数 +5，特质【无双】减伤 ×1.5（叠乘）。',
+      '达成第 1 / 3 / 5 次挑战成功时，还可分别习得《方天画戟法》《飞将吐纳诀》《虎牢铁壁功》。'
+    ],
+    specialRewards: [
+      { name: '一击制敌', base: 5, apply(amt) { player.bonusYiji = Math.round(((Number(player.bonusYiji) || 0) + amt) * 100) / 100; } },
+      { name: '体魄', base: 35, apply(amt) { player.constitution = Math.round(((Number(player.constitution) || 0) + amt) * 100) / 100; } },
+      { name: '伤害减免', base: 100, apply(amt) { player.bonusDR = Math.round(((Number(player.bonusDR) || 0) + amt) * 100) / 100; } }
+    ],
+    specialMilestones: [
+      { clearCount: 1, id: 'fangtian', name: '方天画戟法', type: '长兵' },
+      { clearCount: 3, id: 'feijiang', name: '飞将吐纳诀', type: '内功' },
+      { clearCount: 5, id: 'hulao', name: '虎牢铁壁功', type: '外功' }
+    ],
+    buildEnemies(clears) {
+      return [makeLubuEnemy(clears)];
+    }
   }
 ];
 
@@ -309,6 +493,7 @@ function getDreamChallenge(id) {
 function ensureDreamState() {
   if (!player.dream || typeof player.dream !== 'object') player.dream = {};
   if (!player.dream.cleared || typeof player.dream.cleared !== 'object') player.dream.cleared = {};
+  if (!player.dream.specialClears || typeof player.dream.specialClears !== 'object') player.dream.specialClears = {};
   return player.dream;
 }
 
@@ -316,7 +501,46 @@ function isDreamCleared(id) {
   return !!ensureDreamState().cleared[id];
 }
 
-function getDreamRewardText(def) {
+function getDreamSpecialClears(id) {
+  const n = Math.floor(Number(ensureDreamState().specialClears[id]) || 0);
+  return Math.max(0, n);
+}
+
+function getDreamSpecialRewardMult(clears) {
+  return 1 + Math.max(0, Math.floor(Number(clears) || 0)) * DREAM_SPECIAL_REWARD_STEP;
+}
+
+function getDreamSpecialAttrMult(clears) {
+  return Math.pow(DREAM_SPECIAL_ATTR_MULT, Math.max(0, Math.floor(Number(clears) || 0)));
+}
+
+function getDreamSpecialSkillExtra(clears) {
+  return Math.max(0, Math.floor(Number(clears) || 0)) * DREAM_SPECIAL_SKILL_STEP;
+}
+
+function formatDreamScaledVal(val) {
+  const n = Math.round((Number(val) || 0) * 100) / 100;
+  if (Math.abs(n - Math.round(n)) < 1e-6) return String(Math.round(n));
+  return String(Number(n.toFixed(2)));
+}
+
+function getDreamSpecialRewardEntries(def, clears) {
+  const mult = getDreamSpecialRewardMult(clears);
+  return (def.specialRewards || []).map(r => {
+    const amount = Math.round(r.base * mult * 100) / 100;
+    return {
+      name: r.name,
+      amount,
+      label: `${r.name} +${formatDreamScaledVal(amount)}`,
+      apply: () => r.apply(amount)
+    };
+  });
+}
+
+function getDreamRewardText(def, clears = 0) {
+  if (def && def.special) {
+    return getDreamSpecialRewardEntries(def, clears).map(r => r.label).join('、');
+  }
   return (def.rewards || []).map(r => r.label).join('、');
 }
 
@@ -327,10 +551,23 @@ function dreamEnemyBlockHtml(def) {
   return `<div class="dream-enemy-names">${nameHtml}</div>`;
 }
 
-function dreamIntroHtml(def) {
-  const mechanics = (def.mechanics || []).map(t => `<li>${escapeHtml(t)}</li>`).join('');
+function dreamIntroHtml(def, clears = 0) {
+  const mechRaw = typeof def.mechanics === 'function' ? def.mechanics(clears) : (def.mechanics || []);
+  const mechanics = mechRaw.map(t => `<li>${escapeHtml(t)}</li>`).join('');
   const notes = (def.notes || []).map(t => `<li>${escapeHtml(t)}</li>`).join('');
+  let specialBanner = '';
+  if (def.special) {
+    const attrMult = getDreamSpecialAttrMult(clears);
+    const skillExtra = getDreamSpecialSkillExtra(clears);
+    const rewardMult = getDreamSpecialRewardMult(clears);
+    specialBanner = `<div class="dream-special-banner">
+      <div class="dream-special-banner-row"><span>当前战阶</span><b>第 ${clears + 1} 阶（已胜 ${clears} 次）</b></div>
+      <div class="dream-special-banner-row"><span>敌方增幅</span><b>属性 ×${attrMult.toFixed(2)} · 全武功 +${skillExtra} 重</b></div>
+      <div class="dream-special-banner-row"><span>奖励倍率</span><b>×${formatDreamScaledVal(rewardMult)}（每次通关 +25% 叠加）</b></div>
+    </div>`;
+  }
   return [
+    specialBanner,
     `<div class="dream-intro-lead">${escapeHtml(def.lead || def.tagline || '')}</div>`,
     '<div class="dream-intro-sub">敌 方</div>',
     dreamEnemyBlockHtml(def),
@@ -339,6 +576,27 @@ function dreamIntroHtml(def) {
     '<div class="dream-intro-sub">须 知</div>',
     `<ul class="dream-intro-list">${notes}</ul>`
   ].join('');
+}
+
+function dreamListItemHtml(c) {
+  const isSpecial = !!c.special;
+  const active = c.id === dreamSelectedId ? 'active' : '';
+  if (isSpecial) {
+    const clears = getDreamSpecialClears(c.id);
+    const stateText = clears > 0 ? `已胜 ${clears} 次` : '可重复';
+    return `<button type="button" class="dream-item is-special ${active}" data-dream-id="${escapeHtml(c.id)}">
+      <span class="dream-item-main">
+        <span class="dream-item-tag">特殊</span>
+        <span class="dream-item-name">${escapeHtml(c.name)}</span>
+      </span>
+      <span class="dream-item-state ${clears > 0 ? 'cleared' : ''}">${escapeHtml(stateText)}</span>
+    </button>`;
+  }
+  const cleared = isDreamCleared(c.id);
+  return `<button type="button" class="dream-item ${active}" data-dream-id="${escapeHtml(c.id)}">
+    <span class="dream-item-name">${escapeHtml(c.name)}</span>
+    <span class="dream-item-state ${cleared ? 'cleared' : ''}">${cleared ? '已通关' : '未通关'}</span>
+  </button>`;
 }
 
 function renderDreamPanel() {
@@ -354,40 +612,84 @@ function renderDreamPanel() {
     dreamSelectedId = unlocked[0].id;
   }
 
-  listEl.innerHTML = unlocked.map(c => {
-    const cleared = isDreamCleared(c.id);
-    return `<button type="button" class="dream-item ${c.id === dreamSelectedId ? 'active' : ''}" data-dream-id="${escapeHtml(c.id)}">
-      <span class="dream-item-name">${escapeHtml(c.name)}</span>
-      <span class="dream-item-state ${cleared ? 'cleared' : ''}">${cleared ? '已通关' : '未通关'}</span>
-    </button>`;
-  }).join('');
+  const normalList = unlocked.filter(c => !c.special);
+  const specialList = unlocked.filter(c => c.special);
+  const sections = [];
+  if (normalList.length) {
+    sections.push('<div class="dream-group-title">普通入梦 · 首通奖励</div>');
+    sections.push(normalList.map(dreamListItemHtml).join(''));
+  }
+  if (specialList.length) {
+    sections.push('<div class="dream-group-title is-special">特殊入梦 · 递增重赏</div>');
+    sections.push(specialList.map(dreamListItemHtml).join(''));
+  }
+  listEl.innerHTML = sections.join('');
 
   const def = getDreamChallenge(dreamSelectedId);
   if (!def) return;
+  const isSpecial = !!def.special;
+  const clears = isSpecial ? getDreamSpecialClears(def.id) : 0;
   const cleared = isDreamCleared(def.id);
 
+  const detailPanel = $('dreamDetailPanel');
+  if (detailPanel) detailPanel.classList.toggle('is-special', isSpecial);
+
   const titleEl = $('dreamTitle');
-  if (titleEl) titleEl.textContent = def.name;
+  if (titleEl) {
+    titleEl.innerHTML = isSpecial
+      ? `<span class="dream-detail-badge">特殊入梦</span>${escapeHtml(def.name)}`
+      : escapeHtml(def.name);
+  }
   const stateEl = $('dreamState');
   if (stateEl) {
-    stateEl.textContent = cleared ? '已通关' : '未通关';
-    stateEl.classList.toggle('cleared', cleared);
+    if (isSpecial) {
+      stateEl.textContent = clears > 0 ? `已胜 ${clears} 次` : '首次迎战';
+      stateEl.classList.toggle('cleared', clears > 0);
+      stateEl.classList.add('is-special');
+    } else {
+      stateEl.textContent = cleared ? '已通关' : '未通关';
+      stateEl.classList.toggle('cleared', cleared);
+      stateEl.classList.remove('is-special');
+    }
   }
   const introEl = $('dreamIntro');
-  if (introEl) introEl.innerHTML = dreamIntroHtml(def);
+  if (introEl) introEl.innerHTML = dreamIntroHtml(def, clears);
 
   const rewardEl = $('dreamRewards');
   if (rewardEl) {
-    const rewardText = getDreamRewardText(def);
-    rewardEl.innerHTML = [
-      `<div class="dream-reward-line">${escapeHtml(rewardText || '无')}</div>`,
-      `<div class="dream-reward-note">${rewardText ? (cleared ? '奖励已获得（重复挑战不再发放）' : '首次通关时获得以上奖励，且只能获得一次。') : '暂无通关奖励，可随时入梦切磋试炼。'}</div>`
-    ].join('');
+    const rewardText = getDreamRewardText(def, clears);
+    if (isSpecial) {
+      const nextRewardText = getDreamRewardText(def, clears + 1);
+      const nextMult = getDreamSpecialRewardMult(clears + 1);
+      const milestones = Array.isArray(def.specialMilestones) ? def.specialMilestones : [];
+      const milestoneLine = milestones.length
+        ? `<div class="dream-reward-note">阶段武功奖励：${milestones.map(m => {
+          const owned = Array.isArray(player.skills) && player.skills.some(s => s && s.id === m.id);
+          const tag = m.clearCount === 1 ? '首胜' : `第 ${m.clearCount} 胜`;
+          return `${tag}《${escapeHtml(m.name)}》（${owned ? '已习得' : '未领取'}）`;
+        }).join(' · ')}</div>`
+        : '';
+      rewardEl.innerHTML = [
+        `<div class="dream-reward-line">${escapeHtml(rewardText || '无')}</div>`,
+        milestoneLine,
+        `<div class="dream-reward-note">可重复获取 · 本次胜出即可领取；下次奖励提升至 ×${formatDreamScaledVal(nextMult)}（${escapeHtml(nextRewardText)}）。</div>`
+      ].join('');
+    } else {
+      rewardEl.innerHTML = [
+        `<div class="dream-reward-line">${escapeHtml(rewardText || '无')}</div>`,
+        `<div class="dream-reward-note">${rewardText ? (cleared ? '奖励已获得（重复挑战不再发放）' : '首次通关时获得以上奖励，且只能获得一次。') : '暂无通关奖励，可随时入梦切磋试炼。'}</div>`
+      ].join('');
+    }
   }
 
   const startBtn = $('dreamStartBtn');
   if (startBtn) {
-    startBtn.textContent = cleared ? '再 次 入 梦' : '入 梦 挑 战';
+    startBtn.classList.toggle('is-special', isSpecial);
+    if (isSpecial) {
+      startBtn.textContent = clears > 0 ? `迎 战 第 ${clears + 1} 阶` : '挑 战 特 殊 入 梦';
+    } else {
+      startBtn.textContent = cleared ? '再 次 入 梦' : '入 梦 挑 战';
+    }
     startBtn.disabled = false;
   }
 }
@@ -414,8 +716,9 @@ function startDreamBattle(challengeId) {
 
   player.maxHp = getMaxHp();
   player.hp = player.maxHp;
-  battle.enemies = sealFighters('enemy', def.buildEnemies());
-  /* 第二个参数 withCompanion = true：陪伴角色夏扑萤一同入梦参战 */
+  const specialClears = def.special ? getDreamSpecialClears(def.id) : 0;
+  battle.enemies = sealFighters('enemy', def.buildEnemies(specialClears));
+  /* 第二个参数 withCompanion = true：陪伴角色一同入梦参战 */
   battle.allies = buildAllyTeam(null, true);
   battle.over = false;
   battle.logs = [];
@@ -436,7 +739,11 @@ function startDreamBattle(challengeId) {
   const pauseBtn = $('battlePauseBtn');
   if (pauseBtn) pauseBtn.textContent = '暂 停 战 斗';
 
-  addLog(`【入梦】${def.name}：${def.tagline || ''}`, '');
+  if (def.special) {
+    addLog(`【特殊入梦 · 第 ${specialClears + 1} 阶】${def.name}：${def.tagline || ''}`, 'crit');
+  } else {
+    addLog(`【入梦】${def.name}：${def.tagline || ''}`, '');
+  }
   if (Array.isArray(def.battleLines)) {
     def.battleLines.forEach(l => addLog(`【${l.speaker}】${l.text}`, ''));
   }
@@ -449,7 +756,9 @@ function startDreamBattle(challengeId) {
       : `${player.gender === '女' ? '姐姐' : '哥哥'}，我也来！`;
     addLog(`【入梦】${cDef.name}：『${line}』`, '');
   });
-  addLog('（挑战中的敌人不会因胜负获得修行。）', '');
+  addLog(def.special
+    ? `（特殊入梦当前敌方属性 ×${getDreamSpecialAttrMult(specialClears).toFixed(2)}，武功额外 +${getDreamSpecialSkillExtra(specialClears)} 重；胜出即可获得递增奖励。）`
+    : '（挑战中的敌人不会因胜负获得修行。）', '');
   renderBattleStructure();
   updateBattleUI();
   mainView = 'village';
@@ -459,13 +768,55 @@ function startDreamBattle(challengeId) {
   startBattleEngine();
 }
 
-/* 入梦胜利结算：奖励只发一次，敌人不获得任何修行成长 */
+/* 发放特殊入梦阶段武功奖励（已习得则不重复发放） */
+function learnDreamMartialSkill(m) {
+  if (!m || !m.id || !Array.isArray(player.skills)) return false;
+  if (player.skills.some(s => s && s.id === m.id)) return false;
+  player.skills.push({
+    id: m.id,
+    name: m.name,
+    type: m.type,
+    level: 1,
+    exp: 0,
+    jianweizhizhuBase: 0,
+    studyMinutes: 0
+  });
+  return true;
+}
+
+/* 入梦胜利结算：普通入梦只发一次；特殊入梦每次发放递增奖励并记录通关次数 */
 function handleDreamWin(dreamId) {
   const def = getDreamChallenge(dreamId);
   const state = ensureDreamState();
-  const firstClear = !state.cleared[dreamId];
 
-  if (def && firstClear) {
+  if (def && def.special) {
+    const clears = getDreamSpecialClears(dreamId);
+    const entries = getDreamSpecialRewardEntries(def, clears);
+    entries.forEach(r => {
+      try { r.apply(); } catch (err) {}
+    });
+    const nextClears = clears + 1;
+    state.specialClears[dreamId] = nextClears;
+    state.cleared[dreamId] = Date.now();
+    const learnedSkills = [];
+    if (Array.isArray(def.specialMilestones)) {
+      def.specialMilestones.forEach(m => {
+        if (m && nextClears >= m.clearCount && learnDreamMartialSkill(m)) {
+          learnedSkills.push(`《${m.name}》`);
+        }
+      });
+    }
+    if (learnedSkills.length && typeof renderSkills === 'function') {
+      renderSkills();
+    }
+    const rewardText = entries.map(r => r.label).join('、');
+    const skillNote = learnedSkills.length ? `，并习得武功 ${learnedSkills.join('、')}` : '';
+    const nextRewardMult = getDreamSpecialRewardMult(nextClears);
+    const nextAttrMult = getDreamSpecialAttrMult(nextClears);
+    addLog(`【特殊入梦】第 ${nextClears} 次破去「${def.name}」！获得奖励：${rewardText}${skillNote}。下次奖励提升至 ×${formatDreamScaledVal(nextRewardMult)}，敌方属性提升至 ×${nextAttrMult.toFixed(2)}、全武功再 +5 重！`, 'crit');
+    addIntel(`你在特殊入梦中第 ${nextClears} 次破去「${def.name}」，获得奖励：${rewardText}${skillNote}。`, 'gold');
+    showToast(learnedSkills.length ? `通关「${def.name}」，习得${learnedSkills.join('、')}！` : `特殊入梦「${def.name}」第 ${nextClears} 次通关！`);
+  } else if (def && !state.cleared[dreamId]) {
     state.cleared[dreamId] = Date.now();
     (def.rewards || []).forEach(r => {
       try { r.apply(); } catch (err) {}
@@ -487,6 +838,7 @@ function handleDreamWin(dreamId) {
   player.hp = Math.min(player.hp, player.maxHp);
   if (typeof updateAttrUI === 'function') updateAttrUI();
   renderDreamPanel();
+  if (typeof saveGame === 'function') saveGame();
 }
 
 /* 战斗引擎钩子：任意一人行动时，其余同伴分别判定连携进攻

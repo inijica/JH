@@ -83,6 +83,7 @@ function getBattleSkillOptions() {
   if (player.skills.some(x => x.id === 'paodingDao')) opts.push({ id: 'paodingDao', name: '庖丁刀法' });
   if (player.skills.some(x => x.id === 'taiyi')) opts.push({ id: 'taiyi', name: '太乙伏魔剑' });
   if (player.skills.some(x => x.id === 'shanjun')) opts.push({ id: 'shanjun', name: '山君啸月' });
+  if (player.skills.some(x => x.id === 'fangtian')) opts.push({ id: 'fangtian', name: '方天画戟法' });
   if (typeof hasJinzhenTechnique === 'function' && hasJinzhenTechnique()) {
     opts.push({ id: 'jinzhen', name: '金针渡穴' });
   }
@@ -100,6 +101,7 @@ function getBondBattleSkillOptions(charId = 'xiaPuying') {
   if ((Number(levels.paodingDao) || 0) > 0) opts.push({ id: 'paodingDao', name: '庖丁刀法' });
   if ((Number(levels.taiyi) || 0) > 0) opts.push({ id: 'taiyi', name: '太乙伏魔剑' });
   if ((Number(levels.shanjun) || 0) > 0) opts.push({ id: 'shanjun', name: '山君啸月' });
+  if ((Number(levels.fangtian) || 0) > 0) opts.push({ id: 'fangtian', name: '方天画戟法' });
   return opts;
 }
 
@@ -161,6 +163,11 @@ function tryLowHpStrategy() {
     doShanjunAttack();
     return true;
   }
+  if (sid === 'fangtian' && typeof getFangtianLevel === 'function' && getFangtianLevel() > 0) {
+    addLog('【战斗策略】自身气血过低，立刻施展方天画戟法！', 'crit');
+    doFangtianAttack();
+    return true;
+  }
   if (sid === 'jinzhen' && typeof hasJinzhenTechnique === 'function' && hasJinzhenTechnique()) {
     const me = typeof playerFighter === 'function' ? playerFighter() : null;
     if (!me || me.hp <= 0 || me.jinzhenUsed || me.hp >= me.maxHp) return false;
@@ -217,6 +224,11 @@ function tryAllyLowHpStrategy() {
   if (sid === 'shanjun' && typeof getShanjunLevel === 'function' && getShanjunLevel() > 0) {
     addLog(`【战斗策略】同伴${targetAlly.name}气血过低，立刻施展山君啸月！`, 'crit');
     doShanjunAttack();
+    return true;
+  }
+  if (sid === 'fangtian' && typeof getFangtianLevel === 'function' && getFangtianLevel() > 0) {
+    addLog(`【战斗策略】同伴${targetAlly.name}气血过低，立刻施展方天画戟法！`, 'crit');
+    doFangtianAttack();
     return true;
   }
   return false;
