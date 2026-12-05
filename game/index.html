@@ -11,27 +11,28 @@
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="style.css">
-<style>
-  /* 有存档时，首帧渲染就隐藏创建角色界面，避免刷新一闪 */
-  html.has-save #createScreen { display: none; }
-</style>
-<script>
-  (function () {
-    try {
-      var raw = localStorage.getItem('wuxia_save_v1');
-      if (!raw) return;
-      var d = JSON.parse(raw);
-      if (d && d.player && d.player.surname) {
-        document.documentElement.classList.add('has-save');
-      }
-    } catch (e) {}
-  })();
-</script>
 </head>
 <body>
 <div id="app">
 
-  <div id="createScreen" class="screen active">
+  <div id="menuScreen" class="screen active">
+    <div class="menu-bg" aria-hidden="true"></div>
+    <div class="menu-veil" aria-hidden="true"></div>
+    <div class="menu-layout">
+      <div class="menu-stage">
+        <h1 class="menu-title">江 湖</h1>
+        <div class="menu-rule" aria-hidden="true"></div>
+        <p class="menu-subtitle">一剑霜寒 · 墨染山河</p>
+        <div class="menu-actions">
+          <button type="button" class="menu-btn menu-btn-primary" id="menuNewGameBtn">开始新游戏</button>
+          <button type="button" class="menu-btn menu-btn-secondary" id="menuLoadGameBtn">读取游戏</button>
+        </div>
+        <div class="menu-save-meta" id="menuSaveMeta">暂无本地存档</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="createScreen" class="screen">
     <div class="create-box">
       <h1>初 入 江 湖</h1>
       <div class="field">
@@ -92,6 +93,7 @@
 
       <div class="remain">剩余点数 <b id="remain">0</b></div>
       <button class="main-btn" id="startBtn">踏 入 江 湖</button>
+      <button type="button" class="create-back-btn" id="createBackMenuBtn">返回主菜单</button>
     </div>
   </div>
 
@@ -823,6 +825,22 @@
       <div class="strategy-body">
         <div class="strategy-hint">每点见微知著提升1%的修炼速度，并降低难度要求、提升每重收益。钻研速度受悟性、武学属性、内力影响。武功的难度系数越高，钻研越慢。钻研同一门武功的累计时间越长，见微知著的总量还会进一步提升（不会随着切换钻研对象而清空）</div>
         <div id="studyList" class="study-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="menuNewConfirmOverlay" class="strategy-overlay">
+    <div class="strategy-box menu-confirm-box">
+      <div class="strategy-head">
+        <span>开 始 新 游 戏</span>
+        <button type="button" id="menuNewCancelTopBtn">关闭</button>
+      </div>
+      <div class="strategy-body">
+        <p class="menu-confirm-text" id="menuNewConfirmText">检测到已有本地存档，创建新角色并踏入江湖后将覆盖原存档，确定要开始新游戏吗？</p>
+      </div>
+      <div class="strategy-foot menu-confirm-foot">
+        <button type="button" id="menuNewCancelBtn" class="menu-confirm-cancel">取 消</button>
+        <button type="button" id="menuNewConfirmBtn" class="main-btn">确 定 开 始</button>
       </div>
     </div>
   </div>

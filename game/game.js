@@ -4790,8 +4790,11 @@ function resetGame() {
     battle.whiteRobe = null;
     battle.lastWeirdPoisonAt = 0;
 
+    const menuEl = $('menuScreen');
+    if (menuEl) menuEl.classList.remove('active');
     $('gameScreen').classList.remove('active');
     $('createScreen').classList.add('active');
+    if (typeof refreshMenuState === 'function') refreshMenuState();
   }
 }
 
@@ -4999,6 +5002,8 @@ function applyImportedSave(data) {
   if (typeof lastTrainingClockMs !== 'undefined') lastTrainingClockMs = 0;
 
   mainView = storyFinished ? 'village' : 'story';
+  const menuEl = $('menuScreen');
+  if (menuEl) menuEl.classList.remove('active');
   $('createScreen').classList.remove('active');
   $('gameScreen').classList.add('active');
 
@@ -5470,29 +5475,163 @@ if (studyListEl) {
   });
 }
 
-function bootGame() {
-  if (loadGame()) {
-    const offlineReport = consumePendingOffline();
-    const bootClk = typeof getGameClockMs === 'function' ? getGameClockMs() : Date.now();
-    lastStudyTickAt = bootClk;
-    lastBondNeiLiTime = bootClk;
-    if (typeof lastNeiLiTime !== 'undefined') lastNeiLiTime = bootClk;
-    if (typeof lastTrainingClockMs !== 'undefined') lastTrainingClockMs = 0;
-    mainView = storyFinished ? 'village' : 'story';
-    $('createScreen').classList.remove('active');
-    $('gameScreen').classList.add('active');
-    updateAttrUI();
-    renderSkills();
-    renderBag();
-    renderBondPanel();
-    updateFishingBtn();
-    updateLuoyingBtn();
-    switchTab('main');
-    if (offlineReport) {
-      if (typeof showOfflineBonusNotice === 'function') showOfflineBonusNotice(offlineReport);
-      else if (typeof showOfflineReport === 'function') showOfflineReport(offlineReport);
-    }
+/* ================= 主菜单 ================= */
+function peekLocalSaveSummary() {
+  try {
+    const raw = localStorage.getItem('wuxia_save_v1');
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    if (!data || !data.player || !data.player.surname) return null;
+    const name = `${String(data.player.surname || '')}${String(data.player.givenName || '')}`;
+    const zi = String(data.player.zi || '').trim();
+    return { name, zi, savedAt: Number(data.lastActiveAt) || 0 };
+  } catch (err) {
+    return null;
   }
+}
+
+function refreshMenuState() {
+  const summary = peekLocalSaveSummary();
+  const loadBtn = $('menuLoadGameBtn');
+  if (loadBtn) loadBtn.disabled = !summary;
+  const metaEl = $('menuSaveMeta');
+  if (metaEl) {
+    metaEl.textContent = summary
+      ? `本地存档 · ${summary.name}${summary.zi ? `（字${summary.zi}）` : ''}`
+      : '暂无本地存档';
+  }
+}
+
+function showMenuScreen() {
+  closeMenuNewConfirm();
+  const menuEl = $('menuScreen');
+  const createEl = $('createScreen');
+  const gameEl = $('gameScreen');
+  if (createEl) createEl.classList.remove('active');
+  if (gameEl) gameEl.classList.remove('active');
+  if (menuEl) menuEl.classList.add('active');
+  refreshMenuState();
+}
+
+function closeMenuNewConfirm() {
+  const ov = $('menuNewConfirmOverlay');
+  if (ov) ov.classList.remove('show');
+}
+
+function openMenuNewConfirm(summary) {
+  const txt = $('menuNewConfirmText');
+  if (txt) {
+    txt.textContent = summary && summary.name
+      ? `检测到已有存档「${summary.name}」，创建新角色并踏入江湖后将覆盖原存档，确定要开始新游戏吗？`
+      : '检测到已有本地存档，创建新角色并踏入江湖后将覆盖原存档，确定要开始新游戏吗？';
+  }
+  const ov = $('menuNewConfirmOverlay');
+  if (ov) ov.classList.add('show');
+}
+
+function enterCreateScreenFromMenu() {
+  closeMenuNewConfirm();
+  alloc.root = 5;
+  alloc.comp = 5;
+  alloc.luck = 5;
+  selectedGender = '男';
+  document.querySelectorAll('.gender-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.gender === '男');
+  });
+  const surnameEl = $('surname');
+  const givenEl = $('givenName');
+  const ziEl = $('zi');
+  if (surnameEl) surnameEl.value = '王';
+  if (givenEl) givenEl.value = '二狗';
+  if (ziEl) ziEl.value = '';
+  renderAlloc();
+
+  const menuEl = $('menuScreen');
+  const createEl = $('createScreen');
+  const gameEl = $('gameScreen');
+  if (menuEl) menuEl.classList.remove('active');
+  if (gameEl) gameEl.classList.remove('active');
+  if (createEl) createEl.classList.add('active');
+}
+
+function loadGameFromMenu() {
+  if (!loadGame()) {
+    refreshMenuState();
+    showToast('暂无可读取的本地存档');
+    return false;
+  }
+  const offlineReport = consumePendingOffline();
+  const bootClk = typeof getGameClockMs === 'function' ? getGameClockMs() : Date.now();
+  lastStudyTickAt = bootClk;
+  lastBondNeiLiTime = bootClk;
+  if (typeof lastNeiLiTime !== 'undefined') lastNeiLiTime = bootClk;
+  if (typeof lastTrainingClockMs !== 'undefined') lastTrainingClockMs = 0;
+  mainView = storyFinished ? 'village' : 'story';
+
+  const menuEl = $('menuScreen');
+  if (menuEl) menuEl.classList.remove('active');
+  $('createScreen').classList.remove('active');
+  $('gameScreen').classList.add('active');
+
+  updateAttrUI();
+  renderSkills();
+  renderTechniques();
+  if (typeof renderCombatTechniques === 'function') renderCombatTechniques();
+  renderBag();
+  renderBondPanel();
+  if (typeof renderDreamPanel === 'function') renderDreamPanel();
+  renderSettings();
+  renderBattleIdle();
+  renderIntel();
+  updateNeiLiDisplays();
+  updateFishingBtn();
+  updateLuoyingBtn();
+  if (typeof updateOfflineBonusUI === 'function') updateOfflineBonusUI();
+  switchTab('main');
+  if (offlineReport) {
+    if (typeof showOfflineBonusNotice === 'function') showOfflineBonusNotice(offlineReport);
+    else if (typeof showOfflineReport === 'function') showOfflineReport(offlineReport);
+  }
+  return true;
+}
+
+const menuNewGameBtnEl = $('menuNewGameBtn');
+if (menuNewGameBtnEl) {
+  menuNewGameBtnEl.addEventListener('click', () => {
+    const summary = peekLocalSaveSummary();
+    if (summary) openMenuNewConfirm(summary);
+    else enterCreateScreenFromMenu();
+  });
+}
+const menuLoadGameBtnEl = $('menuLoadGameBtn');
+if (menuLoadGameBtnEl) {
+  menuLoadGameBtnEl.addEventListener('click', loadGameFromMenu);
+}
+const createBackMenuBtnEl = $('createBackMenuBtn');
+if (createBackMenuBtnEl) {
+  createBackMenuBtnEl.addEventListener('click', showMenuScreen);
+}
+const menuNewConfirmBtnEl = $('menuNewConfirmBtn');
+if (menuNewConfirmBtnEl) {
+  menuNewConfirmBtnEl.addEventListener('click', enterCreateScreenFromMenu);
+}
+const menuNewCancelBtnEl = $('menuNewCancelBtn');
+if (menuNewCancelBtnEl) {
+  menuNewCancelBtnEl.addEventListener('click', closeMenuNewConfirm);
+}
+const menuNewCancelTopBtnEl = $('menuNewCancelTopBtn');
+if (menuNewCancelTopBtnEl) {
+  menuNewCancelTopBtnEl.addEventListener('click', closeMenuNewConfirm);
+}
+const menuNewConfirmOverlayEl = $('menuNewConfirmOverlay');
+if (menuNewConfirmOverlayEl) {
+  menuNewConfirmOverlayEl.addEventListener('click', e => {
+    if (e.target === menuNewConfirmOverlayEl) closeMenuNewConfirm();
+  });
+}
+
+function bootGame() {
+  showMenuScreen();
   if (typeof updateOfflineBonusUI === 'function') updateOfflineBonusUI();
   renderBattleIdle();
   renderBondPanel();
